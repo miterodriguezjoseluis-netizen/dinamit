@@ -3582,10 +3582,12 @@ function swTab(id,btn){
   if(_tabsLocked && _tabsAvanzadas.includes(id)){
     // Revertir el estado visual del botón (no activar)
     document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
-    // Abrir directamente el modal de planes (misma UX que consultas agotadas)
+    // Abrir modal de planes con el row actual correctamente seteado
     if(_dashRow){
       var _rN=String(_dashRow[F.ru]||'').replace(/\s/g,'').replace(/\.\d+$/,'').replace(/\D/g,'');
       var _nM=_dashRow[F.nm]||'';
+      // Setear _moOpenRow para que _elegirPlan1/_elegirPlan10 funcionen al hacer clic
+      _moOpenRow = _dashRow;
       _mostrarModalPlanSelector(_rN, _nM);
     }
     return;

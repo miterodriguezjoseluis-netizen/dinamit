@@ -1645,13 +1645,36 @@ async function preloadData(){
       var op27=p27.actividades_operacion||{},inv27=p27.actividades_inversion||{},fin27=p27.actividades_financiacion||{},mpm27=p27.mpm||{};
       var h24=window._PROY_ES24||{},h25=window._PROY_ES25||{};
       var emp=window._PROY_EMP||'Empresa',ruc=window._PROY_RUC||'';
-      var hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'ebit',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3',activoCorriente:'c11',activoNoCorriente:'c12',pasivoCorriente:'c21',pasivoNoCorriente:'c22'};
+      /* Claves correctas catálogo Supercias Ecuador:
+         c101=ActivoCorriente, c102=ActivoNoCorriente, c201=PasivoCorriente, c202=PasivoNoCorriente */
+      var hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'c600',utilidadNeta:'c607',
+               activo:'c1',pasivo:'c2',patrimonio:'c3',capital:'c30101',
+               activoCorriente:'c101',activoNoCorriente:'c102',
+               pasivoCorriente:'c201',pasivoNoCorriente:'c202',
+               efectivo:'c10101',cxc:'c10201',inventario:'c10103',
+               cxp:'c20103',obliFinCP:'c20104'};
       function hv(o,k){var rk=hmap[k]||k;return Number(o[rk])||0;}
       function cv(src,k){
         if(src==='h24') return hv(h24,k);
         if(src==='h25') return hv(h25,k);
-        if(src==='p26') return Number(p26[hmap[k]]||p26[k])||0;
-        if(src==='p27') return k==='ingresos'?Number(op27.ingresos)||0:k==='costo'?Number(op27.costoVentas)||0:k==='gb'?Number(op27.utilidadBruta)||0:k==='gastosOp'?(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0):k==='ebit'?Number(op27.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;
+        if(src==='p26'){
+          /* Para proyecciones, mapear claves del objeto proyNIC1_2026 */
+          var pk=hmap[k]||k;
+          return Number(p26[pk]||p26[k])||0;
+        }
+        if(src==='p27'){
+          /* Para 2027 NIIF 18, buscar en actividades_operacion primero */
+          if(k==='ingresos') return Number(op27.ingresos)||0;
+          if(k==='costo') return Number(op27.costoVentas)||0;
+          if(k==='gb') return Number(op27.utilidadBruta)||0;
+          if(k==='gastosOp') return (Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0);
+          if(k==='ebit') return Number(op27.ebit||mpm27.ebit)||0;
+          if(k==='utilidadNeta') return Number(p27.utilidadNeta)||0;
+          if(k==='activo') return Number(p27.activoTotal)||0;
+          if(k==='pasivo') return Number(p27.pasivoTotal)||0;
+          if(k==='patrimonio') return Number(p27.patrimonioTotal)||0;
+          return 0;
+        }
         return 0;
       }
       /* Cargar SheetJS y generar */
@@ -1665,50 +1688,93 @@ async function preloadData(){
         function pct2(a,b){return b&&b!==0?((a-b)/Math.abs(b)*100).toFixed(1)+'%':'-';}
 
         /* ══ HOJA 1: ESTADO DE RESULTADOS ══ */
+        /* Calcular ajuste gastos financieros + IR (diferencia EBIT - Utilidad Neta) */
+        function adjFinIR(src){return cv(src,'ebit')-cv(src,'utilidadNeta');}
+        function mgn(src,k){var i=cv(src,'ingresos');return i>0?((cv(src,k)/i)*100).toFixed(1)+'%':'-';}
         var eri=[
           [hdr('DINAMIT — PROYECCIONES NIIF ECUADOR',WHITE,NAVY,13),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
           [hdr(emp+' | RUC: '+ruc,WHITE,NAVY,10),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
           [hdr('ESTADO DE RESULTADOS INTEGRAL — 4 PERÍODOS (USD)',WHITE,GREEN,11),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
-          [hdr('CUENTA',WHITE,NAVY),hdr('2024 Real',WHITE,NAVY),hdr('2025 Real',WHITE,NAVY),hdr('2026 Proy NIC 1',WHITE,NAVY),hdr('2027 Proy NIIF 18',WHITE,NAVY)],
+          [hdr('Fuente: Supercias Ecuador / Proyecciones DINAMIT',WHITE,NAVY,9),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [hdr('CUENTA / LÍNEA SUPERCIAS',WHITE,NAVY),hdr('2024 Real',WHITE,NAVY),hdr('2025 Real',WHITE,NAVY),hdr('2026 Proy NIC 1',WHITE,NAVY),hdr('2027 Proy NIIF 18',WHITE,NAVY)],
+          /* INGRESOS */
+          [lbl('Ingresos actividades ordinarias (c401)','FFf0fdf9',true),num(cv('h24','ingresos'),'FFf0fdf9',true,LGREEN),num(cv('h25','ingresos'),'FFf0fdf9',true,LGREEN),num(cv('p26','ingresos'),'FFf0fdf9',true,LGREEN),num(cv('p27','ingresos'),'FFf0fdf9',true,LGREEN)],
+          [lbl('  (-) Costo de ventas y producción (c501)','FFfafafa',false),num(-cv('h24','costo'),'FFfafafa'),num(-cv('h25','costo'),'FFfafafa'),num(-cv('p26','costo'),'FFfafafa'),num(-cv('p27','costo'),'FFfafafa')],
+          [lbl('GANANCIA BRUTA (c401-c501)','FFf0f9ff',true),num(cv('h24','gb'),'FFf0f9ff',true),num(cv('h25','gb'),'FFf0f9ff',true),num(cv('p26','gb'),'FFf0f9ff',true),num(cv('p27','gb'),'FFf0f9ff',true)],
+          [lbl('  (-) Gastos de administración y ventas (c502)','FFfafafa',false),num(-cv('h24','gastosOp'),'FFfafafa'),num(-cv('h25','gastosOp'),'FFfafafa'),num(-cv('p26','gastosOp'),'FFfafafa'),num(-cv('p27','gastosOp'),'FFfafafa')],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('★ RESULTADO OPERACIONAL — EBIT (c600)','FF1D6B45',true),num(cv('h24','ebit'),'FF1D6B45',true,WHITE),num(cv('h25','ebit'),'FF1D6B45',true,WHITE),num(cv('p26','ebit'),'FF1D6B45',true,WHITE),num(cv('p27','ebit'),'FF1D6B45',true,WHITE)],
+          [lbl('  (-) Gastos financieros e IR netos ①','FFfff7ed',false),num(-adjFinIR('h24'),'FFfff7ed'),num(-adjFinIR('h25'),'FFfff7ed'),num(-adjFinIR('p26'),'FFfff7ed'),num(-adjFinIR('p27'),'FFfff7ed')],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('★ UTILIDAD NETA DEL EJERCICIO (c607)',GOLD,true),num(cv('h24','utilidadNeta'),NAVY,true,GOLD),num(cv('h25','utilidadNeta'),NAVY,true,GOLD),num(cv('p26','utilidadNeta'),NAVY,true,GOLD),num(cv('p27','utilidadNeta'),NAVY,true,GOLD)],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          /* MÁRGENES */
+          [lbl('── MÁRGENES ──','FFE2E8F0',true),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  Margen Bruto','FFfafafa',false),{v:mgn('h24','gb'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('h25','gb'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('p26','gb'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('p27','gb'),t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('  Margen EBIT','FFfafafa',false),{v:mgn('h24','ebit'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('h25','ebit'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('p26','ebit'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('p27','ebit'),t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('  Margen Neto','FFfafafa',false),{v:mgn('h24','utilidadNeta'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('h25','utilidadNeta'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('p26','utilidadNeta'),t:'s',s:{alignment:{horizontal:'right'}}},{v:mgn('p27','utilidadNeta'),t:'s',s:{alignment:{horizontal:'right'}}}],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          /* VARIACIONES */
+          [lbl('── VARIACIONES vs AÑO ANTERIOR ──','FFE2E8F0',true),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  Var% Ingresos','FFfef9c3',false),{v:'-',t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('h25','ingresos'),cv('h24','ingresos')),t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('p26','ingresos'),cv('h25','ingresos')),t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('p27','ingresos'),cv('p26','ingresos')),t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('  Var% EBIT','FFfef9c3',false),{v:'-',t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('h25','ebit'),cv('h24','ebit')),t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('p26','ebit'),cv('h25','ebit')),t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('p27','ebit'),cv('p26','ebit')),t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('  Var% Utilidad Neta','FFfef9c3',false),{v:'-',t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('h25','utilidadNeta'),cv('h24','utilidadNeta')),t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('p26','utilidadNeta'),cv('h25','utilidadNeta')),t:'s',s:{alignment:{horizontal:'right'}}},{v:pct2(cv('p27','utilidadNeta'),cv('p26','utilidadNeta')),t:'s',s:{alignment:{horizontal:'right'}}}],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('① Los gastos financieros e Impuesto a la Renta no se desglosan por separado en el catálogo Supercias. Se presentan como diferencia entre EBIT y Utilidad Neta reportada (c607).','FFfffbf0',false),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
         ];
-        var eriRows=[
-          ['Ingresos Totales (401)','ingresos',true,GOLD],
-          ['(-) Costo de Ventas (501)','costo',false,null],
-          ['Utilidad Bruta (402)','gb',true,null],
-          ['(-) Gastos Operativos (502)','gastosOp',false,null],
-          ['★ EBIT — Resultado Operativo (NIIF 18)','ebit',true,LGREEN],
-          ['Utilidad Neta del Ejercicio (607)','utilidadNeta',true,GOLD],
-        ];
-        eriRows.forEach(function(r){
-          var bg=r[3]?'FFf0fdf9':'FFf9fafb';
-          eri.push([lbl(r[0],'FFf9fafb',r[2]),num(cv('h24',r[1]),'FFf0f9ff',r[2]),num(cv('h25',r[1]),'FFf0fdf4',r[2]),num(cv('p26',r[1]),'FFeff6ff',r[2]),num(cv('p27',r[1]),'FFfaf5ff',r[2])]);
-        });
-        eri.push([lbl(''),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}]);
-        eri.push([lbl('Var% Ingresos vs año anterior','FFfef9c3',false),{v:'-',t:'s'},{v:pct2(cv('h25','ingresos'),cv('h24','ingresos')),t:'s'},{v:pct2(cv('p26','ingresos'),cv('h25','ingresos')),t:'s'},{v:pct2(cv('p27','ingresos'),cv('p26','ingresos')),t:'s'}]);
         var wsERI=XL.utils.aoa_to_sheet(eri);
-        wsERI['!cols']=[{wch:40},{wch:16},{wch:16},{wch:18},{wch:18}];
-        wsERI['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}},{s:{r:2,c:0},e:{r:2,c:4}}];
+        wsERI['!cols']=[{wch:52},{wch:16},{wch:16},{wch:18},{wch:18}];
+        wsERI['!merges']=[
+          {s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}},
+          {s:{r:2,c:0},e:{r:2,c:4}},{s:{r:3,c:0},e:{r:3,c:4}},
+        ];
         XL.utils.book_append_sheet(wb,wsERI,'Estado de Resultados');
 
         /* ══ HOJA 2: BALANCE / ESF ══ */
+        /* Función auxiliar para fila de sección */
+        function sec(title){return [lbl(title,'FFE2E8F0',true),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}];}
+        function row5(label,k,bold,bg){return [lbl(label,bg||'FFf9fafb',bold),num(cv('h24',k),bg,bold),num(cv('h25',k),bg,bold),num(cv('p26',k),bg,bold),num(cv('p27',k),bg,bold)];}
+        /* Verificar cuadre: Activo = Pasivo + Patrimonio */
+        function chk(src){var a=cv(src,'activo'),pp=cv(src,'pasivo')+cv(src,'patrimonio');return Math.abs(a-pp)<1?'✓ Cuadrado':'⚠ Revisar';}
         var esf=[
+          [hdr(emp+' | RUC: '+ruc,WHITE,NAVY,10),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
           [hdr('ESTADO DE SITUACIÓN FINANCIERA — 4 PERÍODOS (USD)',WHITE,GREEN,11),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [hdr('Fuente: Supercias Ecuador / Proyecciones DINAMIT',WHITE,NAVY,9),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
           [hdr('CUENTA',WHITE,NAVY),hdr('2024 Real',WHITE,NAVY),hdr('2025 Real',WHITE,NAVY),hdr('2026 Proy NIC 1',WHITE,NAVY),hdr('2027 Proy NIIF 18',WHITE,NAVY)],
+          /* ACTIVOS */
+          sec('══ ACTIVOS ══'),
+          row5('  ACTIVO CORRIENTE (c101)','activoCorriente',true,'FFf0f9ff'),
+          row5('    Efectivo y equivalentes (c10101)','efectivo',false,'FFf8faff'),
+          row5('    Cuentas y doc. por cobrar (c10201)','cxc',false,'FFf8faff'),
+          row5('    Inventarios (c10103)','inventario',false,'FFf8faff'),
+          row5('  ACTIVO NO CORRIENTE (c102)','activoNoCorriente',true,'FFf0f9ff'),
+          row5('  PP&E y otros activos fijos','activoNoCorriente',false,'FFf8faff'),
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  ✦ TOTAL ACTIVO (c1)',GOLD,true),num(cv('h24','activo'),'FF1D6B45',true,GOLD),num(cv('h25','activo'),'FF1D6B45',true,GOLD),num(cv('p26','activo'),'FF1D6B45',true,GOLD),num(cv('p27','activo'),'FF1D6B45',true,GOLD)],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          /* PASIVOS */
+          sec('══ PASIVOS ══'),
+          row5('  PASIVO CORRIENTE (c201)','pasivoCorriente',true,'FFfef2f2'),
+          row5('    Cuentas y doc. por pagar (c20103)','cxp',false,'FFfff5f5'),
+          row5('    Obligaciones financieras CP (c20104)','obliFinCP',false,'FFfff5f5'),
+          row5('  PASIVO NO CORRIENTE (c202)','pasivoNoCorriente',true,'FFfef2f2'),
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  ✦ TOTAL PASIVO (c2)',GOLD,true),num(cv('h24','pasivo'),'FFEF4444',true,WHITE),num(cv('h25','pasivo'),'FFEF4444',true,WHITE),num(cv('p26','pasivo'),'FFEF4444',true,WHITE),num(cv('p27','pasivo'),'FFEF4444',true,WHITE)],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          /* PATRIMONIO */
+          sec('══ PATRIMONIO NETO ══'),
+          row5('  Capital suscrito y pagado (c30101)','capital',false,'FFf0fdf4'),
+          row5('  Reservas y resultados acumulados','patrimonio',false,'FFf0fdf4'),
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  ✦ TOTAL PATRIMONIO (c3)',GOLD,true),num(cv('h24','patrimonio'),'FF1D9E75',true,WHITE),num(cv('h25','patrimonio'),'FF1D9E75',true,WHITE),num(cv('p26','patrimonio'),'FF1D9E75',true,WHITE),num(cv('p27','patrimonio'),'FF1D9E75',true,WHITE)],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  ✦ TOTAL PASIVO + PATRIMONIO',GOLD,true),num(cv('h24','pasivo')+cv('h24','patrimonio'),'FF1D9E75',true,WHITE),num(cv('h25','pasivo')+cv('h25','patrimonio'),'FF1D9E75',true,WHITE),num(cv('p26','pasivo')+cv('p26','patrimonio'),'FF1D9E75',true,WHITE),num(cv('p27','pasivo')+cv('p27','patrimonio'),'FF1D9E75',true,WHITE)],
+          [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [lbl('  ⚖ Cuadre (Activo = Pasivo + Patrimonio)','FFfef9c3',true),{v:chk('h24'),t:'s',s:{alignment:{horizontal:'center'}}},{v:chk('h25'),t:'s',s:{alignment:{horizontal:'center'}}},{v:'-',t:'s',s:{alignment:{horizontal:'center'}}},{v:'-',t:'s',s:{alignment:{horizontal:'center'}}}],
         ];
-        var esfRows=[
-          ['ACTIVO TOTAL',true,'activo'],['Activo Corriente',false,'activoCorriente'],['Activo No Corriente',false,'activoNoCorriente'],
-          ['','',null],
-          ['PASIVO TOTAL',true,'pasivo'],['Pasivo Corriente',false,'pasivoCorriente'],['Pasivo No Corriente',false,'pasivoNoCorriente'],
-          ['','',null],
-          ['PATRIMONIO TOTAL',true,'patrimonio'],
-        ];
-        esfRows.forEach(function(r){
-          if(!r[2]){esf.push([{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}]);return;}
-          esf.push([lbl(r[0],'FFf9fafb',r[1]),num(cv('h24',r[2]),null,r[1]),num(cv('h25',r[2]),null,r[1]),num(cv('p26',r[2]),null,r[1]),num(cv('p27',r[2]),null,r[1])]);
-        });
         var wsESF=XL.utils.aoa_to_sheet(esf);
-        wsESF['!cols']=[{wch:35},{wch:16},{wch:16},{wch:18},{wch:18}];
-        wsESF['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}}];
+        wsESF['!cols']=[{wch:40},{wch:16},{wch:16},{wch:18},{wch:18}];
+        wsESF['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}},{s:{r:2,c:0},e:{r:2,c:4}}];
         XL.utils.book_append_sheet(wb,wsESF,'Situacion Financiera');
 
         /* ══ HOJA 3: INDICADORES ══ */
@@ -1766,16 +1832,22 @@ async function preloadData(){
       var h24=window._PROY_ES24||{},h25=window._PROY_ES25||{};
       var emp=window._PROY_EMP||'Empresa',ruc=window._PROY_RUC||'';
       var fecha=new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
-      var hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'ebit',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3',activoCorriente:'c11',activoNoCorriente:'c12',pasivoCorriente:'c21',pasivoNoCorriente:'c22'};
+      /* Claves correctas catálogo Supercias Ecuador */
+      var hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'c600',utilidadNeta:'c607',
+               activo:'c1',pasivo:'c2',patrimonio:'c3',capital:'c30101',
+               activoCorriente:'c101',activoNoCorriente:'c102',
+               pasivoCorriente:'c201',pasivoNoCorriente:'c202',
+               efectivo:'c10101',cxc:'c10201',inventario:'c10103',
+               cxp:'c20103',obliFinCP:'c20104'};
       function hv(o,k){var rk=hmap[k]||k;return Number(o[rk])||0;}
       function cv(src,k){
         if(src==='h24') return hv(h24,k);
         if(src==='h25') return hv(h25,k);
-        if(src==='p26') return Number(p26[hmap[k]]||p26[k])||0;
+        if(src==='p26'){var pk=hmap[k]||k;return Number(p26[pk]||p26[k])||0;}
         if(src==='p27') return k==='ingresos'?Number(op27.ingresos)||0:k==='costo'?Number(op27.costoVentas)||0:k==='gb'?Number(op27.utilidadBruta)||0:k==='gastosOp'?(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0):k==='ebit'?Number(op27.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;
         return 0;
       }
-      function $f(v){var n=Number(v)||0;var s=n<0;var a=Math.abs(n);var r=a>=1000000?(a/1000000).toFixed(1)+'M':a>=1000?(a/1000).toFixed(1)+'K':a.toFixed(0);return (s?'(':'')+'$'+r+(s?')':'');}
+      function $f(v){var n=Number(v)||0;var s=n<0;var a=Math.abs(n);var r=a>=1000000?(a/1000000).toFixed(2)+'M':a>=1000?(a/1000).toFixed(1)+'K':'$'+a.toFixed(0);return (s?'(':'')+'$'+r+(s?')':'');}
       function pct(a,b){return b&&b!==0?((a-b)/Math.abs(b)*100).toFixed(1)+'%':'-';}
       var analisis=window._PROY_ANALISIS||d.resumen||'';
       function fmtAnalisis(txt){
@@ -1844,18 +1916,50 @@ async function preloadData(){
         +'<table><thead><tr style="background:#1a3a55">'
         +['CUENTA','2024 Real','2025 Real','2026 Proy NIC 1','2027 Proy NIIF 18'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
         +'</tr></thead><tbody>';
-      [['Ingresos Totales (401)','ingresos',true],['(-) Costo de Ventas (501)','costo',false],['Utilidad Bruta','gb',true],['(-) Gastos Operativos','gastosOp',false],['★ EBIT (Res. Operativo)','ebit',true],['Utilidad Neta del Ejercicio','utilidadNeta',true]]
-        .forEach(function(r){html+=tRow([r[0],$f(cv('h24',r[1])),$f(cv('h25',r[1])),$f(cv('p26',r[1])),$f(cv('p27',r[1]))],false,r[2]);});
+      [['Ingresos actividades ordinarias (c401)','ingresos',true],
+       ['  (-) Costo de ventas y producción (c501)','costo',false],
+       ['GANANCIA BRUTA','gb',true],
+       ['  (-) Gastos administración y ventas (c502)','gastosOp',false],
+       ['★ EBIT — Resultado Operacional (c600)','ebit',true],
+       ['  (-) Gastos financieros e IR netos ①',null,false],
+       ['UTILIDAD NETA DEL EJERCICIO (c607)','utilidadNeta',true]]
+        .forEach(function(r){
+          var adjRow=(r[1]===null);
+          var v24=adjRow?(cv('h24','ebit')-cv('h24','utilidadNeta')):cv('h24',r[1]||'');
+          var v25=adjRow?(cv('h25','ebit')-cv('h25','utilidadNeta')):cv('h25',r[1]||'');
+          var v26=adjRow?(cv('p26','ebit')-cv('p26','utilidadNeta')):cv('p26',r[1]||'');
+          var v27=adjRow?(cv('p27','ebit')-cv('p27','utilidadNeta')):cv('p27',r[1]||'');
+          html+=tRow([r[0],$f(v24),$f(v25),$f(v26),$f(v27)],false,r[2]);
+        });
+      html+='<tr><td colspan="5" style="padding:5pt 8pt;font-size:7.5pt;color:#64748b;background:#fffbf0;border-top:0.5pt solid #fde68a">① Gastos financieros e Impuesto a la Renta no se desglosan en el catálogo Supercias. Valor = diferencia entre EBIT y Utilidad Neta reportada (c607).</td></tr>';
       html+='</tbody></table></div>'
         /* ESF */
-        +'<div class="section"><div class="sec-hdr">🏦 ESTADO DE SITUACIÓN FINANCIERA <span>4 Períodos USD</span></div>'
+        +'<div class="section"><div class="sec-hdr">🏦 ESTADO DE SITUACIÓN FINANCIERA <span>4 Períodos USD — Supercias</span></div>'
         +'<table><thead><tr style="background:#1a3a55">'
-        +['CUENTA','2024 Real','2025 Real','2026 Proy','2027 Proy'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
+        +['CUENTA / REF. SUPERCIAS','2024 Real','2025 Real','2026 Proy','2027 Proy'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
         +'</tr></thead><tbody>';
-      [['ACTIVO TOTAL','activo',true],['Activo Corriente','activoCorriente',false],['Activo No Corriente','activoNoCorriente',false],
-       ['PASIVO TOTAL','pasivo',true],['Pasivo Corriente','pasivoCorriente',false],['Pasivo No Corriente','pasivoNoCorriente',false],
-       ['PATRIMONIO TOTAL','patrimonio',true]]
-        .forEach(function(r){html+=tRow([r[0],$f(cv('h24',r[1])),$f(cv('h25',r[1])),$f(cv('p26',r[1])),$f(cv('p27',r[1]))],false,r[2]);});
+      [['ACTIVO CORRIENTE (c101)','activoCorriente',true],
+       ['  Efectivo y equiv. (c10101)','efectivo',false],
+       ['  CxC y doc. por cobrar (c10201)','cxc',false],
+       ['  Inventarios (c10103)','inventario',false],
+       ['ACTIVO NO CORRIENTE (c102)','activoNoCorriente',true],
+       ['  PP&E y otros activos fijos','activoNoCorriente',false],
+       ['✦ TOTAL ACTIVO (c1)','activo',true],
+       ['','',false],
+       ['PASIVO CORRIENTE (c201)','pasivoCorriente',true],
+       ['  Cuentas y doc. por pagar (c20103)','cxp',false],
+       ['  Obligac. financieras CP (c20104)','obliFinCP',false],
+       ['PASIVO NO CORRIENTE (c202)','pasivoNoCorriente',true],
+       ['✦ TOTAL PASIVO (c2)','pasivo',true],
+       ['','',false],
+       ['Capital suscrito y pagado (c30101)','capital',false],
+       ['Reservas y resultados acumulados','patrimonio',false],
+       ['✦ TOTAL PATRIMONIO (c3)','patrimonio',true],
+       ['✦ TOTAL PASIVO + PATRIMONIO','activo',true]]
+        .forEach(function(r){
+          if(!r[1])html+='<tr><td colspan="5" style="height:4pt;background:#f8fafc"></td></tr>';
+          else html+=tRow([r[0],$f(cv('h24',r[1])),$f(cv('h25',r[1])),$f(cv('p26',r[1])),$f(cv('p27',r[1]))],false,r[2]);
+        });
       html+='</tbody></table></div>'
         /* ANÁLISIS IA */
         +'<div class="section"><div class="sec-hdr">⚡ ANÁLISIS ESTRATÉGICO IA — CFO EJECUTIVO <span>DINAMIT v2.1</span></div>'
@@ -1877,8 +1981,13 @@ async function preloadData(){
       if(!el) return;
       var p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{},op27=p27.actividades_operacion||{},inv27=p27.actividades_inversion||{},fin27=p27.actividades_financiacion||{},mpm27=p27.mpm||{},ind=d.indicadores||{};
       var h24=window._PROY_ES24||{},h25=window._PROY_ES25||{};
-      /* ── Mapeo correcto claves esData ── */
-      var _hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'ebit',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3',activoCorriente:'c11',activoNoCorriente:'c12',pasivoCorriente:'c21',pasivoNoCorriente:'c22'};
+      /* ── Mapeo correcto claves esData — catálogo Supercias Ecuador ── */
+      var _hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'c600',utilidadNeta:'c607',
+                activo:'c1',pasivo:'c2',patrimonio:'c3',capital:'c30101',
+                activoCorriente:'c101',activoNoCorriente:'c102',
+                pasivoCorriente:'c201',pasivoNoCorriente:'c202',
+                efectivo:'c10101',cxc:'c10201',inventario:'c10103',
+                cxp:'c20103',obliFinCP:'c20104'};
       function hv(o,k){var rk=_hmap[k]||k;return Number(o[rk])||0;}
       function cv(src,k){
         if(src==='hist24') return hv(h24,k);
@@ -2358,11 +2467,19 @@ function mostrarResultadosExt(d){
   ];
   // Mapear valores
   var h24=_esData24||{}, h25=_esData25||{};
-  function hv(d,k){return Number(d[k])||0;}
+  /* Mapa correcto claves catálogo Supercias Ecuador */
+  /* c600 = EBIT (Resultado Operacional) según catálogo Supercias */
+  var _m1={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'c600',utilidadNeta:'c607',
+           activo:'c1',pasivo:'c2',patrimonio:'c3',capital:'c30101',
+           activoCorriente:'c101',activoNoCorriente:'c102',
+           pasivoCorriente:'c201',pasivoNoCorriente:'c202',
+           efectivo:'c10101',cxc:'c10201',inventario:'c10103',
+           cxp:'c20103',obliFinCP:'c20104'};
+  function hv(d,k){var rk=_m1[k]||k;return Number(d[rk])||0;}
   function cv(src,k){
     if(src==='hist24')return hv(h24,k);
     if(src==='hist25')return hv(h25,k);
-    if(src==='p26'){var m={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'ebit',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3'};return Number(p26[m[k]]||p26[k])||0;}
+    if(src==='p26'){var pk=_m1[k]||k;return Number(p26[pk]||p26[k])||0;}
     if(src==='p27'){var o=op27; return k==='ingresos'?Number(o.ingresos)||0:k==='costo'?Number(o.costoVentas)||0:k==='gb'?Number(o.utilidadBruta)||0:k==='gastosOp'?(Number(o.gastosVentas)||0)+(Number(o.gastosAdmin)||0):k==='ebit'?Number(o.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;}
     return 0;
   }
@@ -2417,28 +2534,87 @@ function mostrarResultadosExt(d){
 
 function descargaExtExcel(){
   if(!_proyDataExt){return;}
-  var d=_proyDataExt, p26=d.proyNIC1_2026||{}, p27=d.proyNIIF18_2027||{}, op27=p27.actividades_operacion||{};
-  var rows=[['Concepto','2026 NIC 1','2027 NIIF 18'],
-    ['Ingresos',p26.ingresos||0,op27.ingresos||0],
-    ['Costo Ventas',p26.costo||0,op27.costoVentas||0],
-    ['Utilidad Bruta',p26.utilidadBruta||0,op27.utilidadBruta||0],
-    ['Gastos Operativos',p26.gastosOp||0,(op27.gastosVentas||0)+(op27.gastosAdmin||0)],
-    ['EBIT',p26.ebit||0,op27.ebit||0],
-    ['Utilidad Neta',p26.utilidadNeta||0,p27.utilidadNeta||0],
-    ['','',''],
-    ['Resumen',d.resumen||'',''],
-    ['Supuestos 2026',p26.supuestos||'',''],
-    ['Supuestos 2027','',p27.supuestos||'']];
-  var csv='DINAMIT — Proyecciones NIIF\\n'+_empresa+' · RUC '+_ruc+'\\n\\n'+rows.map(function(r){return r.join(',');}).join('\\n');
-  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
-  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='Proyecciones_NIIF_'+_empresa.replace(/[^a-z0-9]/gi,'_')+'.csv';
-  a.click();
+  /* Redirigir al generador rico del Plan $10 si disponible */
+  if(typeof window.descargaExtExcel_proy==='function'){window.descargaExtExcel_proy();return;}
+  var d=_proyDataExt,p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{},op27=p27.actividades_operacion||{},mpm27=p27.mpm||{};
+  var emp=_empresa||'Empresa',ruc=_ruc||'';
+  /* Generar Excel via SpreadsheetML si XLSX disponible, sino CSV */
+  function _doExcel(){
+    if(!window.XLSX){var s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js';s.onload=_doExcel;document.head.appendChild(s);return;}
+    var XL=window.XLSX,wb=XL.utils.book_new();
+    var N='FF0C1A2E',G='FF1D6B45',LG='FF1D9E75',W='FFFFFFFF',GO='FFFBBF24';
+    function h(v,c,b,sz){return {v:v,t:'s',s:{font:{bold:true,sz:sz||11,color:{rgb:c||W}},fill:{fgColor:{rgb:b||N}},alignment:{horizontal:'center'}}};}
+    function n(v,b,bd){return {v:Number(v)||0,t:'n',s:{numFmt:'"$"#,##0',font:{bold:!!bd,sz:10},fill:{fgColor:{rgb:b||'FFF9FAFB'}},alignment:{horizontal:'right'}}};}
+    function l(v,b,bd){return {v:v,t:'s',s:{font:{bold:!!bd,sz:10},fill:{fgColor:{rgb:b||'FFFFFFFF'}},alignment:{horizontal:'left'}}};}
+    function p6(k){return Number(p26[k]||p26[{ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'c600',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3'}[k]||k])||0;}
+    function p7(k){return k==='ingresos'?Number(op27.ingresos)||0:k==='costo'?Number(op27.costoVentas)||0:k==='gb'?Number(op27.utilidadBruta)||0:k==='gastosOp'?(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0):k==='ebit'?Number(op27.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;}
+    var rows=[[h(emp+' | RUC: '+ruc,W,N,10),{v:'',t:'s'},{v:'',t:'s'}],[h('PROYECCIONES NIIF ECUADOR — DINAMIT',W,G,12),{v:'',t:'s'},{v:'',t:'s'}],
+      [h('CONCEPTO',W,N),h('2026 NIC 1',W,N),h('2027 NIIF 18',W,N)],
+      [l('Ingresos actividades ordinarias (c401)','FFF0FDF9',true),n(p6('ingresos'),'FFF0FDF9',true),n(p7('ingresos'),'FFF0FDF9',true)],
+      [l('  (-) Costo de ventas (c501)','FFF9FAFB'),n(-p6('costo'),'FFF9FAFB'),n(-p7('costo'),'FFF9FAFB')],
+      [l('GANANCIA BRUTA','FFE0F2F1',true),n(p6('gb'),'FFE0F2F1',true),n(p7('gb'),'FFE0F2F1',true)],
+      [l('  (-) Gastos administración y ventas (c502)','FFF9FAFB'),n(-p6('gastosOp'),'FFF9FAFB'),n(-p7('gastosOp'),'FFF9FAFB')],
+      [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+      [l('★ EBIT — Resultado Operacional (c600)',G,true),n(p6('ebit'),G,true,W),n(p7('ebit'),G,true,W)],
+      [l('  (-) Gastos financieros e IR netos ①','FFFff7ED'),n(-(p6('ebit')-p6('utilidadNeta')),'FFFff7ED'),n(-(p7('ebit')-p7('utilidadNeta')),'FFFff7ED')],
+      [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+      [l('★ UTILIDAD NETA (c607)',GO,true),n(p6('utilidadNeta'),N,true,GO),n(p7('utilidadNeta'),N,true,GO)],
+      [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+      [l('── BALANCE / ESF ──','FFE2E8F0',true),{v:'',t:'s'},{v:'',t:'s'}],
+      [l('Activo Total (c1)','FFF0F9FF',true),n(p6('activo'),'FFF0F9FF',true),n(p7('activo'),'FFF0F9FF',true)],
+      [l('Pasivo Total (c2)','FFFFF5F5',true),n(p6('pasivo'),'FFFFF5F5',true),n(p7('pasivo'),'FFFFF5F5',true)],
+      [l('Patrimonio (c3)','FFF0FDF4',true),n(p6('patrimonio'),'FFF0FDF4',true),n(p7('patrimonio'),'FFF0FDF4',true)],
+      [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+      [l('Supuestos 2026','FFFEF9C3',false),{v:p26.supuestos||'',t:'s'},{v:'',t:'s'}],
+      [l('Supuestos 2027','FFF3E8FF',false),{v:'',t:'s'},{v:p27.supuestos||'',t:'s'}],
+      [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+      [l('① Gastos financieros e IR no se desglosan en catálogo Supercias. Valor = diferencia EBIT - Utilidad Neta.','FFfff7ed')],
+    ];
+    var ws=XL.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:52},{wch:18},{wch:18}];
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:2}},{s:{r:1,c:0},e:{r:1,c:2}}];
+    XL.utils.book_append_sheet(wb,ws,'Proyecciones NIIF');
+    var wsIA=XL.utils.aoa_to_sheet([[{v:'ANÁLISIS IA — DIAGNÓSTICO EJECUTIVO',t:'s',s:{font:{bold:true,sz:12,color:{rgb:W}},fill:{fgColor:{rgb:G}}}}]].concat((d.resumen||'').split('\n').map(function(l){return [{v:l,t:'s',s:{font:{sz:10}}}];})));
+    wsIA['!cols']=[{wch:90}];
+    XL.utils.book_append_sheet(wb,wsIA,'Analisis IA');
+    XL.writeFile(wb,'DINAMIT_Proyecciones_'+emp.replace(/[^a-z0-9]/gi,'_')+'.xlsx');
+  }
+  _doExcel();
 }
 
 function descargaExtPDF(){
   if(!_proyDataExt){return;}
-  window.print();
+  /* Redirigir al generador rico si disponible */
+  if(typeof window.descargaExtPDF_proy==='function'){window.descargaExtPDF_proy();return;}
+  /* Fallback: abrir ventana de impresión con resumen básico */
+  var d=_proyDataExt,emp=_empresa||'Empresa',ruc=_ruc||'',p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{};
+  var op27=p27.actividades_operacion||{},mpm27=p27.mpm||{};
+  function f$(v){var n=Number(v)||0,s=n<0,a=Math.abs(n);return (s?'(':'')+'\$'+(a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(1)+'K':a.toFixed(0))+(s?')':'');}
+  var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>DINAMIT '+emp+'</title>'
+    +'<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:9pt;color:#0C1A2E}'
+    +'@page{size:A4;margin:12mm}table{width:100%;border-collapse:collapse;margin-bottom:12pt}'
+    +'th{background:#0C1A2E;color:#fff;padding:5pt 7pt;font-size:8.5pt;text-align:right}th:first-child{text-align:left}'
+    +'td{padding:4pt 7pt;border-bottom:.5pt solid #e5e7eb;font-size:8.5pt}td:not(:first-child){text-align:right}'
+    +'tr.sub td{padding-left:14pt;color:#555}tr.ttl td{font-weight:700;background:#f0fdf4}'
+    +'</style></head><body>'
+    +'<div style="background:#0C1A2E;color:#fff;padding:16pt 20pt;margin-bottom:14pt">'
+    +'<div style="font-size:18pt;font-weight:900;color:#1D9E75">⚡ DINAMIT</div>'
+    +'<div style="font-size:13pt;font-weight:700;margin-top:6pt">'+emp+'</div>'
+    +'<div style="font-size:8pt;color:rgba(255,255,255,.6)">RUC: '+ruc+' · Proyecciones NIIF Ecuador</div></div>'
+    +'<table><thead><tr><th>CONCEPTO</th><th>2026 NIC 1</th><th>2027 NIIF 18</th></tr></thead><tbody>'
+    +'<tr class="ttl"><td>Ingresos</td><td>'+f$(p26.ingresos||0)+'</td><td>'+f$(op27.ingresos||0)+'</td></tr>'
+    +'<tr class="sub"><td>(-) Costo de Ventas</td><td>'+f$(p26.costo||0)+'</td><td>'+f$(op27.costoVentas||0)+'</td></tr>'
+    +'<tr class="ttl"><td>Ganancia Bruta</td><td>'+f$(p26.utilidadBruta||0)+'</td><td>'+f$(op27.utilidadBruta||0)+'</td></tr>'
+    +'<tr class="sub"><td>(-) Gastos Operativos</td><td>'+f$(p26.gastosOp||0)+'</td><td>'+f$((Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0))+'</td></tr>'
+    +'<tr class="ttl"><td>★ EBIT</td><td>'+f$(p26.ebit||0)+'</td><td>'+f$(op27.ebit||mpm27.ebit||0)+'</td></tr>'
+    +'<tr class="ttl"><td>Utilidad Neta</td><td>'+f$(p26.utilidadNeta||0)+'</td><td>'+f$(p27.utilidadNeta||0)+'</td></tr>'
+    +'</tbody></table>'
+    +'<div style="margin-top:8pt;padding:10pt;background:#f0fdf4;border-left:3pt solid #1D9E75;font-size:8.5pt"><strong>Análisis IA:</strong><br>'+(d.resumen||'No disponible')+'</div>'
+    +'<div style="margin-top:16pt;text-align:center"><button onclick="window.print()" style="background:#0C1A2E;color:#fff;border:none;padding:8pt 20pt;border-radius:6pt;font-size:10pt;cursor:pointer">🖨️ Imprimir / Guardar PDF</button></div>'
+    +'</body></html>';
+  var w=window.open('','_blank','width=900,height=700');
+  if(!w){alert('Por favor permite ventanas emergentes.');return;}
+  w.document.open();w.document.write(html);w.document.close();
 }
 <\/script>
 </body></html>`;
@@ -2510,10 +2686,12 @@ function descargaExtPDF(){
     var gb=$n(e.gb), c600=$n(e.c600), c607=$n(e.c607);
 
     /* ── Cálculos ERI ── */
-    var ebit=gb-c502;
+    /* c600 = Resultado Operacional (EBIT) según catálogo Supercias; usar c600 si disponible */
+    var ebit=c600>0?c600:(gb-c502); /* c600 es el EBIT oficial reportado a Supercias */
     var ebitda=ebit; /* D&A no disponible en catálogo Supercias */
     var uai=ebit;
     var utilNeta=c607;
+    var ajustesFinIR=ebit-utilNeta; /* diferencia EBIT - Utilidad Neta = gastos financieros + IR */
 
     /* ── Ratios ── */
     var liq =c201>0?c101/c201:0;
@@ -2678,36 +2856,49 @@ function descargaExtPDF(){
     html+='</div>';
 
     /* ── SEC 0: ESF ── */
+    /* Calcular "Otros" como residual — proteger contra negativos por subcuentas no reportadas */
+    var otrosActCte = Math.max(0, c101-c10101-c10201-c10103);
+    var otrosAct = c101-c10101-c10201-c10103; /* puede ser negativo si Supercias no desglosa */
+    var otrosPasCte = Math.max(0, c201-c20103-c20104);
+    /* Capital: si c30101=0 pero c3>0, Supercias no reportó capital por separado */
+    var capitalLabel = (c30101===0 && c3!==0) ? 'Capital (no desglosado en Supercias)' : 'Capital suscrito y pagado';
+    var reservasVal = c3-c30101; /* puede ser = c3 si capital no desglosado */
     html+='<div class="sec on" id="sec0">'
       +'<div class="sec-title">🏦 ESTADO DE SITUACIÓN FINANCIERA (ESF) — NIC 1</div>'
       +'<table><tbody>'
       +tblHdr('ACTIVOS')
       +mkRow('ACTIVO CORRIENTE',c101,0)
-      +mkRow('Efectivo y equivalentes',c10101,1)
-      +mkRow('Cuentas y documentos por cobrar',c10201,1)
+      +mkRow('Efectivo y equivalentes de efectivo',c10101,1)
+      +mkRow('Cuentas y documentos por cobrar (neto)',c10201,1)
       +mkRow('Inventarios',c10103,1)
-      +mkRow('Otros activos corrientes',c101-c10101-c10201-c10103,1)
+      +(otrosAct>0?mkRow('Otros activos corrientes',otrosAct,1):'')
       +mkRow('ACTIVO NO CORRIENTE',c102,0)
-      +mkRow('Otros activos no corrientes',c102,1)
+      +mkRow('Propiedades, planta y equipo / otros',c102,1)
       +mkRow('<strong>TOTAL ACTIVO</strong>',c1,0)
       +tblHdr('PASIVOS')
       +mkRow('PASIVO CORRIENTE',c201,0)
-      +mkRow('Cuentas por pagar (proveedores)',c20103,1)
-      +mkRow('Obligaciones financieras CP',c20104,1)
-      +mkRow('Otros pasivos corrientes',c201-c20103-c20104,1)
+      +mkRow('Cuentas y documentos por pagar',c20103,1)
+      +mkRow('Obligaciones financieras (corriente)',c20104,1)
+      +(otrosPasCte>0?mkRow('Otros pasivos corrientes',otrosPasCte,1):'')
       +mkRow('PASIVO NO CORRIENTE',c202,0)
-      +mkRow('Otros pasivos no corrientes',c202,1)
+      +mkRow('Obligaciones LP / otros pasivos no corrientes',c202,1)
       +mkRow('<strong>TOTAL PASIVO</strong>',c2,0)
       +tblHdr('PATRIMONIO NETO')
-      +mkRow('Capital suscrito y pagado',c30101,0)
-      +mkRow('Reservas y resultados acumulados',c3-c30101,1)
+      +mkRow(capitalLabel,c30101,0)
+      +mkRow('Reservas y resultados acumulados',reservasVal,1)
       +mkRow('<strong>TOTAL PATRIMONIO</strong>',c3,0)
       +mkRow('<strong style="color:#1D9E75">TOTAL PASIVO + PATRIMONIO</strong>',c1,0)
-      +'</tbody></table></div>';
+      +'</tbody></table>'
+      +'<div style="margin-top:10px;padding:10px;background:#f8faff;border-left:3px solid #6366f1;border-radius:6px;font-size:11px;color:#555">'
+      +'<strong style="color:#3730a3">🔍 Fuente:</strong> Estados financieros depositados en Supercias. '
+      +(c30101===0&&c3!==0?'El capital suscrito no fue reportado de forma desagregada por la empresa en el período. ':'')
+      +'Datos procesados conforme catálogo estándar Supercias Ecuador.'
+      +'</div></div>';
 
     /* ── SEC 1: ERI ── */
-    var uai2=gb-c502;
-    var ir=c600;
+    /* c600=EBIT ya calculado como ebit=gb-c502; c607=utilNeta */
+    /* IR y gastos financieros no disponibles por separado en catálogo Supercias */
+    var ajustesFinIR = ebit - utilNeta; /* incluye gastos financieros + IR estimado */
     html+='<div class="sec" id="sec1">'
       +'<div class="sec-title">📈 ESTADO DE RESULTADOS INTEGRAL (ERI) — NIC 1 / NIIF 18</div>'
       +'<div style="font-size:11px;color:#666;margin-bottom:12px">'+empresa+' · Estado de Resultados Integral del 01 de enero al 31 de diciembre de '+año+' · (Conforme NIC 1 e implementación prospectiva NIIF 18)</div>'
@@ -2718,14 +2909,18 @@ function descargaExtPDF(){
       +mkRow('<strong>GANANCIA BRUTA</strong>',gb,0)
       +mkRow('Gastos de administración y ventas',-c502,1)
       +mkRow('<strong>RESULTADO OPERACIONAL (EBIT)</strong>',ebit,0)
-      +mkRow('EBITDA (aproximado)',ebitda,1)
-      +mkRow('Gastos financieros',-c20104,1)
-      +mkRow('<strong>RESULTADO ANTES IR</strong>',uai2,0)
-      +mkRow('Impuesto a la Renta Causado',-ir,1)
+      +mkRow('EBITDA (aproximado — sin D&A disponible)',ebitda,1)
+      +mkRow('<strong style="color:'+(ajustesFinIR>0?'#EF4444':'#1D9E75')+'">Gastos financieros e IR (netos) <sup>①</sup></strong>',-ajustesFinIR,0)
       +mkRow('<strong style="color:'+(utilNeta>=0?'#1D9E75':'#EF4444')+'">UTILIDAD NETA DEL EJERCICIO</strong>',utilNeta,0)
       +'</tbody></table>'
-      +'<div style="margin-top:16px;padding:12px;background:#f0faf6;border-radius:8px;font-size:12px;color:#555">'
-      +'<strong style="color:#0C1A2E">📋 Nota NIIF 18 (vigente 2027):</strong> Preparación para clasificación de ingresos en categorías MPM (Actividades de Gestión Principal, Inversión y Financiamiento). Este informe anticipa la estructura requerida según NIIF 18.'
+      +'<div style="margin-top:12px;padding:12px;background:#fffbf0;border-left:3px solid #f59e0b;border-radius:6px;font-size:11.5px;color:#555">'
+      +'<strong style="color:#92400e">① Nota metodológica:</strong> El catálogo Supercias no reporta gastos financieros ni impuesto a la renta por separado en la estructura resumida. '
+      +'La línea <em>Gastos financieros e IR (netos)</em> representa la diferencia entre el EBIT y la Utilidad Neta reportada, e incluye gastos por intereses, impuesto a la renta causado y otros ajustes. '
+      +'Para el desglose exacto, consultar los estados financieros completos depositados en Supercias.'
+      +'</div>'
+      +'<div style="margin-top:10px;padding:12px;background:#f0faf6;border-radius:8px;font-size:11.5px;color:#555">'
+      +'<strong style="color:#0C1A2E">📋 Nota NIIF 18 (vigente 2027):</strong> Este informe anticipa la estructura de clasificación de resultados requerida por NIIF 18, '
+      +'identificando las Actividades de Gestión Principal (MPM), Actividades de Inversión y Actividades de Financiamiento según §48-71 de la norma.'
       +'</div></div>';
 
     /* ── SEC 2: RATIOS ── */

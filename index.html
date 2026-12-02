@@ -4859,6 +4859,13 @@ function showPaySuccess(order){
   }
   var bg=document.getElementById('pay-mo-bg');
   if(!bg)return;
+  var _waMsg1='🔔 *DINAMIT - Informe Ejecutivo $1*%0A%0A'
+    +'🏢 *Empresa:* '+encodeURIComponent(order.empresa||'')+'%0A'
+    +'📋 *RUC:* '+encodeURIComponent(order.ruc||'')+'%0A'
+    +'📧 *Email:* '+encodeURIComponent(order.email||'')+'%0A'
+    +'💳 *Método:* '+encodeURIComponent(order.method||'transferencia')+'%0A%0A'
+    +'✅ Por favor confirmar pago recibido.';
+  var _waUrl1='https://wa.me/593980379867?text='+_waMsg1;
   bg.innerHTML='<div style="position:relative;background:#0C1A2E;border-radius:16px;padding:32px 24px;max-width:380px;width:90%;margin:auto;text-align:center;border:1px solid #1a2f47">'
     +'<div style="font-size:36px;margin-bottom:12px">✅</div>'
     +'<div style="color:#fff;font-size:17px;font-weight:700;margin-bottom:8px">¡Pago registrado!</div>'
@@ -4866,7 +4873,7 @@ function showPaySuccess(order){
     +'<div style="background:rgba(29,158,117,.12);border:1px solid rgba(29,158,117,.35);border-radius:10px;padding:12px;margin-bottom:14px;font-size:12px;color:rgba(255,255,255,.8)">'
     +'📧 <strong>'+order.email+'</strong><br><span style="font-size:10.5px;color:rgba(255,255,255,.55)">Ahí recibirás el PDF de forma automática</span></div>'
     +'<div style="font-size:11.5px;color:rgba(255,255,255,.65);margin-bottom:14px;line-height:1.6">Una vez confirmado el pago, recibirás tu informe <strong style="color:#1D9E75">automáticamente en tu email</strong> generado por inteligencia artificial.</div>'
-    +'<button onclick="if(window._waNotifyUrl){window.open(window._waNotifyUrl,\'_blank\');}" style="display:inline-block;background:#25D366;color:#fff;border:none;border-radius:8px;padding:11px 20px;cursor:pointer;font-size:13px;font-weight:700;text-decoration:none;margin-bottom:10px;width:100%;box-sizing:border-box">📲 Notificar pago por WhatsApp</button>'+'<br>'+'<button onclick="closePayModal()" style="background:linear-gradient(135deg,#1D9E75,#15785a);color:#fff;border:none;border-radius:8px;padding:11px 28px;cursor:pointer;font-size:13px;font-weight:700">Entendido</button>'
+    +'<a href="'+_waUrl1+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#25D366;color:#fff;border:none;border-radius:8px;padding:11px 20px;cursor:pointer;font-size:13px;font-weight:700;text-decoration:none;margin-bottom:10px;width:100%;box-sizing:border-box">📲 Notificar pago por WhatsApp</a>'+'<br>'+'<button onclick="closePayModal()" style="background:linear-gradient(135deg,#1D9E75,#15785a);color:#fff;border:none;border-radius:8px;padding:11px 28px;cursor:pointer;font-size:13px;font-weight:700">Entendido</button>'
     +'</div>';
   bg.style.display='flex';
   bg.style.alignItems='center';
@@ -6748,15 +6755,27 @@ function showProyPaySuccess(order){
   <div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:14px;line-height:1.6">
     ✅ El informe se entregará automáticamente en tu email al confirmar el pago.
   </div>
-  <button onclick="var msg='🔔 *DINAMIT - Pago Proyecciones $10*%0A%0A🏢 *Empresa:* '+encodeURIComponent(order.empresa||'')+'%0A📋 *RUC:* '+encodeURIComponent(order.ruc||'')+'%0A📧 *Email:* '+encodeURIComponent(order.email||'')+'%0A%0A✅ Por favor confirmar pago recibido.';window.open('https://wa.me/593980379867?text='+msg,'_blank');"
+  <a id="wa-proy-btn" href="#" target="_blank" rel="noopener noreferrer"
     style="display:inline-block;background:#25D366;color:#fff;border:none;border-radius:9px;padding:11px 20px;cursor:pointer;font-size:13px;font-weight:700;text-decoration:none;margin-bottom:10px;width:100%;box-sizing:border-box">
     📲 Notificar pago por WhatsApp
-  </button>
+  </a>
   <br>
   <button onclick="closeProyModal()" style="background:linear-gradient(135deg,#1D9E75,#15785a);color:#fff;border:none;border-radius:9px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer">
     Entendido
   </button>
 </div>`;
+  // Setear href del botón WA con URL real construida en JS
+  var waBtn = document.getElementById('wa-proy-btn');
+  if(waBtn){
+    var waMsg = encodeURIComponent(
+      '🔔 DINAMIT - Pago Proyecciones $10\n\n'
+      +'🏢 Empresa: '+(order.empresa||'')+'\n'
+      +'📋 RUC: '+(order.ruc||'')+'\n'
+      +'📧 Email: '+(order.email||'')+'\n\n'
+      +'✅ Por favor confirmar pago recibido.'
+    );
+    waBtn.href = 'https://wa.me/593980379867?text=' + waMsg;
+  }
 }
 
 var _proyFile=null;

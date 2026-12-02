@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <!-- DINAMIT v20261128012709 -->
 <html lang="es">
 <head>
@@ -1394,7 +1394,7 @@ async function preloadData(){
     function _h(o,k){return Number(o[k])||0;}
     var hist24=Object.keys(e24).length?'HISTÓRICO 2024 (USD reales):\nActivo='+_h(e24,'c1')+' Pasivo='+_h(e24,'c2')+' Patrimonio='+_h(e24,'c3')+'\nIngresos='+_h(e24,'c401')+' CostoVentas='+_h(e24,'c501')+' UtilidadBruta='+_h(e24,'gb')+'\nGastosOp='+_h(e24,'c502')+' UtilidadNeta='+_h(e24,'c607'):'';
     var hist25=Object.keys(e25).length?'HISTÓRICO 2025 (USD reales):\nActivo='+_h(e25,'c1')+' Pasivo='+_h(e25,'c2')+' Patrimonio='+_h(e25,'c3')+'\nIngresos='+_h(e25,'c401')+' CostoVentas='+_h(e25,'c501')+' UtilidadBruta='+_h(e25,'gb')+'\nGastosOp='+_h(e25,'c502')+' UtilidadNeta='+_h(e25,'c607'):'';
-    var prompt='Eres un asesor financiero estratégico de primer nivel — equivalente a un CFO externo con 20 años de experiencia en empresas ecuatorianas. Tu cliente es la alta dirección de '+(data.empresa||'la empresa')+' (RUC: '+(data.ruc||'')+').\n\n'+hist24+'\n\n'+hist25+'\n\nRedacta un informe ejecutivo de recomendaciones estratégicas en español profesional, con el tono de un consejero de confianza que habla al Directorio. El informe debe:\n\n- Comenzar con un DIAGNÓSTICO EJECUTIVO de 3-4 líneas que resuma la posición financiera con cifras concretas y una valoración clara de la salud del negocio\n- Presentar exactamente 5 RECOMENDACIONES ESTRATÉGICAS priorizadas (de mayor a menor urgencia), cada una con:\n  * Título de acción claro (ej: "Acelerar recuperación de cartera")\n  * Contexto breve: por qué es prioritaria ahora (con cifras del historial)\n  * Acción concreta recomendada en 60-90 días\n  * Impacto estimado en el negocio (en USD o en % de mejora)\n- Cerrar con una CONCLUSIÓN EJECUTIVA de 3 líneas que sintetice la hoja de ruta y el potencial de mejora\n\nTono: consultor senior hablando al CEO/Directorio — directo, propositivo, orientado a decisiones. NO uses lenguaje de auditoría ni señales errores contables de forma negativa. Transforma cualquier debilidad en una oportunidad de mejora con enfoque estratégico. Usa cifras reales del historial. SIN asteriscos dobles de markdown. Extensión: 500-700 palabras.';
+    var prompt='Eres un asesor financiero estratégico de primer nivel — equivalente a un CFO externo con 20 años de experiencia en empresas ecuatorianas. Tu cliente es la alta dirección de '+(data.empresa||'la empresa')+' (RUC: '+(data.ruc||'')+').\n\n'+hist24+'\n\n'+hist25+'\n\nRedacta un informe ejecutivo de recomendaciones estratégicas en español profesional, con el tono de un consejero de confianza que habla al Directorio. El informe debe:\n\n- Comenzar con un DIAGNÓSTICO EJECUTIVO de 3-4 líneas que resuma la posición financiera con cifras concretas y una valoración clara de la salud del negocio\n- Presentar exactamente 5 RECOMENDACIONES ESTRATÉGICAS priorizadas (de mayor a menor urgencia), cada una con:\n  * Título de acción claro\n  * Contexto breve: por qué es prioritaria ahora (con cifras del historial)\n  * Acción concreta recomendada en 60-90 días\n  * Impacto estimado en el negocio (en USD o en % de mejora)\n- Cerrar con una CONCLUSIÓN EJECUTIVA de 3 líneas que sintetice la hoja de ruta y el potencial de mejora\n\nTono: consultor senior hablando al CEO/Directorio — directo, propositivo, orientado a decisiones. Transforma cualquier debilidad en una oportunidad de mejora con enfoque estratégico. Usa cifras reales del historial. SIN asteriscos dobles de markdown. Extensión: 500-700 palabras.';
     fetch('https://dinamit-claude-proxy.miterodriguezjoseluis.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2000,messages:[{role:'user',content:prompt}]})})
     .then(function(r){return r.json();})
     .then(function(res){
@@ -6408,7 +6408,7 @@ function deliverInformeAutomatico(orderId, order){
     +'  * Acción concreta recomendada en un horizonte de 60-90 días\n'
     +'  * Impacto estimado en el negocio: en USD o % de mejora esperada\n'
     +'- Cerrar con una CONCLUSIÓN EJECUTIVA de 3 líneas: hoja de ruta resumida y potencial de mejora\n\n'
-    +'Tono: consultor senior — directo, propositivo, orientado a decisiones estratégicas. NO uses lenguaje de auditoría ni señales debilidades contables de forma negativa o áspera. Transforma cualquier área de mejora en una oportunidad de crecimiento o eficiencia. Usa cifras reales. SIN asteriscos dobles de markdown. Extensión: 450-600 palabras. Este documento es CONFIDENCIAL para uso ejecutivo del cliente de DINAMIT.';
+    +'Tono: consultor senior — directo, propositivo, orientado a decisiones estratégicas. Transforma cualquier área de mejora en una oportunidad de crecimiento o eficiencia. Usa cifras reales. SIN asteriscos dobles de markdown. Extensión: 450-600 palabras. Este documento es CONFIDENCIAL para uso ejecutivo del cliente de DINAMIT.';
 
   fetch('https://dinamit-claude-proxy.miterodriguezjoseluis.workers.dev',{
     method:'POST',
@@ -7683,5 +7683,6 @@ window._patchAdminConfirmProy=function(){
 </script>
 
 </body></html>
+
 
 

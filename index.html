@@ -1641,11 +1641,235 @@ async function preloadData(){
 
     window.descargaExtExcel=function(){
       if(!_proyDataExt_g){return;}
-      var d=_proyDataExt_g,p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{},op27=p27.actividades_operacion||{};
-      var rows=[['Concepto','2026 NIC 1','2027 NIIF 18'],['Ingresos',p26.ingresos||0,op27.ingresos||0],['Costo Ventas',p26.costo||0,op27.costoVentas||0],['Utilidad Bruta',p26.utilidadBruta||0,op27.utilidadBruta||0],['EBIT',p26.ebit||0,op27.ebit||0],['Utilidad Neta',p26.utilidadNeta||0,p27.utilidadNeta||0],['','',''],['Resumen',d.resumen||'',''],['Supuestos 2026',p26.supuestos||'',''],['Supuestos 2027','',p27.supuestos||'']];
-      var csv='DINAMIT Proyecciones NIIF\n'+(window._PROY_EMP||'')+'  RUC '+(window._PROY_RUC||'')+'\n\n'+rows.map(function(r){return r.join(',');}).join('\n');
-      var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
-      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Proyecciones_NIIF_'+(window._PROY_EMP||'').replace(/[^a-z0-9]/gi,'_')+'.csv';a.click();
+      var d=_proyDataExt_g,p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{};
+      var op27=p27.actividades_operacion||{},inv27=p27.actividades_inversion||{},fin27=p27.actividades_financiacion||{},mpm27=p27.mpm||{};
+      var h24=window._PROY_ES24||{},h25=window._PROY_ES25||{};
+      var emp=window._PROY_EMP||'Empresa',ruc=window._PROY_RUC||'';
+      var hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'ebit',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3',activoCorriente:'c11',activoNoCorriente:'c12',pasivoCorriente:'c21',pasivoNoCorriente:'c22'};
+      function hv(o,k){var rk=hmap[k]||k;return Number(o[rk])||0;}
+      function cv(src,k){
+        if(src==='h24') return hv(h24,k);
+        if(src==='h25') return hv(h25,k);
+        if(src==='p26') return Number(p26[hmap[k]]||p26[k])||0;
+        if(src==='p27') return k==='ingresos'?Number(op27.ingresos)||0:k==='costo'?Number(op27.costoVentas)||0:k==='gb'?Number(op27.utilidadBruta)||0:k==='gastosOp'?(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0):k==='ebit'?Number(op27.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;
+        return 0;
+      }
+      /* Cargar SheetJS y generar */
+      function _buildExcel(){
+        var XL=window.XLSX;
+        var wb=XL.utils.book_new();
+        var GREEN='FF1D6B45',LGREEN='FF1D9E75',NAVY='FF0C1A2E',WHITE='FFFFFFFF',LGRAY='FFF0F4F8',DGRAY='FF374151',GOLD='FFFBBF24';
+        function hdr(v,color,bg,sz,bold){return {v:v,t:'s',s:{font:{bold:bold!==false,sz:sz||11,color:{rgb:color||WHITE}},fill:{fgColor:{rgb:bg||NAVY}},alignment:{horizontal:'center',vertical:'center'},border:{bottom:{style:'medium',color:{rgb:LGREEN}}}}};}
+        function num(v,bg,bold,color){return {v:Number(v)||0,t:'n',s:{numFmt:'"$"#,##0',font:{bold:!!bold,sz:10,color:{rgb:color||(bold?WHITE:DGRAY)}},fill:{fgColor:{rgb:bg||LGRAY}},alignment:{horizontal:'right'},border:{bottom:{style:'thin',color:{rgb:'FFD1D5DB'}}}}};}
+        function lbl(v,bg,bold){return {v:v,t:'s',s:{font:{bold:!!bold,sz:10,color:{rgb:bold?NAVY:DGRAY}},fill:{fgColor:{rgb:bg||WHITE}},alignment:{horizontal:'left'},border:{bottom:{style:'thin',color:{rgb:'FFD1D5DB'}}}}};}
+        function pct2(a,b){return b&&b!==0?((a-b)/Math.abs(b)*100).toFixed(1)+'%':'-';}
+
+        /* ══ HOJA 1: ESTADO DE RESULTADOS ══ */
+        var eri=[
+          [hdr('DINAMIT — PROYECCIONES NIIF ECUADOR',WHITE,NAVY,13),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [hdr(emp+' | RUC: '+ruc,WHITE,NAVY,10),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [hdr('ESTADO DE RESULTADOS INTEGRAL — 4 PERÍODOS (USD)',WHITE,GREEN,11),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [hdr('CUENTA',WHITE,NAVY),hdr('2024 Real',WHITE,NAVY),hdr('2025 Real',WHITE,NAVY),hdr('2026 Proy NIC 1',WHITE,NAVY),hdr('2027 Proy NIIF 18',WHITE,NAVY)],
+        ];
+        var eriRows=[
+          ['Ingresos Totales (401)','ingresos',true,GOLD],
+          ['(-) Costo de Ventas (501)','costo',false,null],
+          ['Utilidad Bruta (402)','gb',true,null],
+          ['(-) Gastos Operativos (502)','gastosOp',false,null],
+          ['★ EBIT — Resultado Operativo (NIIF 18)','ebit',true,LGREEN],
+          ['Utilidad Neta del Ejercicio (607)','utilidadNeta',true,GOLD],
+        ];
+        eriRows.forEach(function(r){
+          var bg=r[3]?'FFf0fdf9':'FFf9fafb';
+          eri.push([lbl(r[0],'FFf9fafb',r[2]),num(cv('h24',r[1]),'FFf0f9ff',r[2]),num(cv('h25',r[1]),'FFf0fdf4',r[2]),num(cv('p26',r[1]),'FFeff6ff',r[2]),num(cv('p27',r[1]),'FFfaf5ff',r[2])]);
+        });
+        eri.push([lbl(''),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}]);
+        eri.push([lbl('Var% Ingresos vs año anterior','FFfef9c3',false),{v:'-',t:'s'},{v:pct2(cv('h25','ingresos'),cv('h24','ingresos')),t:'s'},{v:pct2(cv('p26','ingresos'),cv('h25','ingresos')),t:'s'},{v:pct2(cv('p27','ingresos'),cv('p26','ingresos')),t:'s'}]);
+        var wsERI=XL.utils.aoa_to_sheet(eri);
+        wsERI['!cols']=[{wch:40},{wch:16},{wch:16},{wch:18},{wch:18}];
+        wsERI['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}},{s:{r:2,c:0},e:{r:2,c:4}}];
+        XL.utils.book_append_sheet(wb,wsERI,'Estado de Resultados');
+
+        /* ══ HOJA 2: BALANCE / ESF ══ */
+        var esf=[
+          [hdr('ESTADO DE SITUACIÓN FINANCIERA — 4 PERÍODOS (USD)',WHITE,GREEN,11),{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
+          [hdr('CUENTA',WHITE,NAVY),hdr('2024 Real',WHITE,NAVY),hdr('2025 Real',WHITE,NAVY),hdr('2026 Proy NIC 1',WHITE,NAVY),hdr('2027 Proy NIIF 18',WHITE,NAVY)],
+        ];
+        var esfRows=[
+          ['ACTIVO TOTAL',true,'activo'],['Activo Corriente',false,'activoCorriente'],['Activo No Corriente',false,'activoNoCorriente'],
+          ['','',null],
+          ['PASIVO TOTAL',true,'pasivo'],['Pasivo Corriente',false,'pasivoCorriente'],['Pasivo No Corriente',false,'pasivoNoCorriente'],
+          ['','',null],
+          ['PATRIMONIO TOTAL',true,'patrimonio'],
+        ];
+        esfRows.forEach(function(r){
+          if(!r[2]){esf.push([{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}]);return;}
+          esf.push([lbl(r[0],'FFf9fafb',r[1]),num(cv('h24',r[2]),null,r[1]),num(cv('h25',r[2]),null,r[1]),num(cv('p26',r[2]),null,r[1]),num(cv('p27',r[2]),null,r[1])]);
+        });
+        var wsESF=XL.utils.aoa_to_sheet(esf);
+        wsESF['!cols']=[{wch:35},{wch:16},{wch:16},{wch:18},{wch:18}];
+        wsESF['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}}];
+        XL.utils.book_append_sheet(wb,wsESF,'Situacion Financiera');
+
+        /* ══ HOJA 3: INDICADORES ══ */
+        var ind=d.indicadores||{};
+        var indData=[
+          [hdr('INDICADORES FINANCIEROS CLAVE',WHITE,GREEN,11),{v:'',t:'s'}],
+          [hdr('INDICADOR',WHITE,NAVY),hdr('VALOR',WHITE,NAVY)],
+          [lbl('Margen Bruto 2025','FFf0f9ff',false),{v:ind.margenBruto25||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('Margen EBIT 2025','FFf0f9ff',false),{v:ind.margenEBIT25||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('Endeudamiento 2025','FFf0f9ff',false),{v:ind.endeudamiento25||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('Capital de Trabajo 2025','FFf0f9ff',false),{v:ind.capitalTrabajo25||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('ROE 2025','FFf0f9ff',false),{v:ind.roe25||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('','FFffffff',false),{v:'',t:'s'}],
+          [lbl('Margen EBIT Proy 2026','FFeff6ff',false),{v:ind.margenEBIT26||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('Margen EBIT Proy 2027','FFfaf5ff',false),{v:ind.margenEBIT27||'-',t:'s',s:{alignment:{horizontal:'right'}}}],
+          [lbl('Utilidad Neta Proy 2027','FFfaf5ff',true),num(cv('p27','utilidadNeta'),null,true)],
+        ];
+        var wsInd=XL.utils.aoa_to_sheet(indData);
+        wsInd['!cols']=[{wch:35},{wch:20}];
+        wsInd['!merges']=[{s:{r:0,c:0},e:{r:0,c:1}}];
+        XL.utils.book_append_sheet(wb,wsInd,'Indicadores');
+
+        /* ══ HOJA 4: ANÁLISIS IA ══ */
+        var analisisText=window._PROY_ANALISIS||d.resumen||'';
+        var iaRows=[
+          [hdr('ANÁLISIS ESTRATÉGICO IA — DIAGNÓSTICO EJECUTIVO',WHITE,GREEN,11)],
+          [{v:emp+' | RUC: '+ruc,t:'s',s:{font:{bold:true,sz:11}}}],
+          [{v:'',t:'s'}],
+        ];
+        analisisText.split('\n').forEach(function(line){
+          var isTit=/^(DIAGNÓSTICO|RECOMENDACIONES|CONCLUSIÓN)/i.test(line.trim());
+          iaRows.push([{v:line,t:'s',s:{font:{bold:isTit,sz:isTit?11:10,color:{rgb:isTit?'FF1D6B45':'FF374151'}}}}]);
+        });
+        var wsIA=XL.utils.aoa_to_sheet(iaRows);
+        wsIA['!cols']=[{wch:90}];
+        XL.utils.book_append_sheet(wb,wsIA,'Analisis IA');
+
+        /* ══ DESCARGAR ══ */
+        XL.writeFile(wb,'DINAMIT_Proyecciones_NIIF_'+emp.replace(/[^a-z0-9]/gi,'_')+'.xlsx');
+      }
+
+      if(window.XLSX){_buildExcel();}
+      else{
+        var s=document.createElement('script');
+        s.src='https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js';
+        s.onload=function(){_buildExcel();};
+        document.head.appendChild(s);
+      }
+    };
+
+    window.descargaExtPDF=function(){
+      if(!_proyDataExt_g){return;}
+      var d=_proyDataExt_g,p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{};
+      var op27=p27.actividades_operacion||{},mpm27=p27.mpm||{};
+      var h24=window._PROY_ES24||{},h25=window._PROY_ES25||{};
+      var emp=window._PROY_EMP||'Empresa',ruc=window._PROY_RUC||'';
+      var fecha=new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
+      var hmap={ingresos:'c401',costo:'c501',gb:'gb',gastosOp:'c502',ebit:'ebit',utilidadNeta:'c607',activo:'c1',pasivo:'c2',patrimonio:'c3',activoCorriente:'c11',activoNoCorriente:'c12',pasivoCorriente:'c21',pasivoNoCorriente:'c22'};
+      function hv(o,k){var rk=hmap[k]||k;return Number(o[rk])||0;}
+      function cv(src,k){
+        if(src==='h24') return hv(h24,k);
+        if(src==='h25') return hv(h25,k);
+        if(src==='p26') return Number(p26[hmap[k]]||p26[k])||0;
+        if(src==='p27') return k==='ingresos'?Number(op27.ingresos)||0:k==='costo'?Number(op27.costoVentas)||0:k==='gb'?Number(op27.utilidadBruta)||0:k==='gastosOp'?(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0):k==='ebit'?Number(op27.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;
+        return 0;
+      }
+      function $f(v){var n=Number(v)||0;var s=n<0;var a=Math.abs(n);var r=a>=1000000?(a/1000000).toFixed(1)+'M':a>=1000?(a/1000).toFixed(1)+'K':a.toFixed(0);return (s?'(':'')+'$'+r+(s?')':'');}
+      function pct(a,b){return b&&b!==0?((a-b)/Math.abs(b)*100).toFixed(1)+'%':'-';}
+      var analisis=window._PROY_ANALISIS||d.resumen||'';
+      function fmtAnalisis(txt){
+        if(!txt) return '<p style="color:#94a3b8;font-style:italic">Análisis no disponible.</p>';
+        var lines=txt.split('\n'),html='';
+        for(var i=0;i<lines.length;i++){
+          var l=lines[i].trim();
+          if(!l){html+='<div style="height:6px"></div>';continue;}
+          if(/^(DIAGNÓSTICO EJECUTIVO|INFORME EJECUTIVO|RECOMENDACIONES ESTRATÉGICAS( PRIORIZADAS)?|CONCLUSIÓN EJECUTIVA|CONCLUSIÓN)/i.test(l)){
+            html+='<div style="font-size:9pt;font-weight:800;color:#1D6B45;letter-spacing:1px;text-transform:uppercase;margin:14px 0 5px;padding-bottom:4px;border-bottom:1.5pt solid #1D9E75">'+l+'</div>';
+          } else if(/^\d+\.\s+/.test(l)||/^\*{1,2}[^*]+\*{1,2}:?$/.test(l)){
+            var clean=l.replace(/^\*+|\*+:?$/g,'').replace(/^\d+\.\s+/,'');
+            html+='<div style="background:#f0fdf9;border-left:3pt solid #1D9E75;border-radius:0 4pt 4pt 0;padding:5pt 10pt;margin:8pt 0 3pt;font-size:9.5pt;font-weight:700;color:#0C1A2E">'+clean+'</div>';
+          } else if(/^[*\-•]\s+/.test(l)){
+            var ci=l.replace(/^[*\-•]\s+/,'').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+            html+='<div style="font-size:9pt;color:#374151;padding:2pt 0 2pt 14pt;line-height:1.6"><span style="color:#1D9E75;margin-right:4pt">›</span>'+ci+'</div>';
+          } else {
+            var fmt=l.replace(/\*\*([^*]+)\*\*/g,'<strong style="color:#0C1A2E">$1</strong>');
+            html+='<div style="font-size:9pt;color:#4b5563;line-height:1.75;margin-bottom:1pt">'+fmt+'</div>';
+          }
+        }
+        return html;
+      }
+      function tRow(cells,isHdr,isSub){
+        var bg=isHdr?'#0C1A2E':isSub?'#f0f9ff':'#ffffff';
+        var fc=isHdr?'#ffffff':isSub?'#1D6B45':'#374151';
+        var fw=isHdr||isSub?'700':'400';
+        return '<tr style="background:'+bg+';color:'+fc+';font-weight:'+fw+'">'+cells.map(function(c,i){
+          return '<td style="padding:5pt '+(i===0?'8pt':'6pt')+';border-bottom:0.5pt solid #e5e7eb;'+(i>0?'text-align:right;':'')+'font-size:9pt">'+c+'</td>';
+        }).join('')+'</tr>';
+      }
+      var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>DINAMIT — Informe Ejecutivo '+emp+'</title>'
+        +'<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;color:#0C1A2E;background:#fff;font-size:10pt}'
+        +'@page{size:A4;margin:14mm 12mm}@media print{.no-print{display:none}body{font-size:9pt}}'
+        +'table{width:100%;border-collapse:collapse;margin-bottom:14pt}'
+        +'.section{background:#fff;border:1pt solid #e5e7eb;border-radius:6pt;overflow:hidden;margin-bottom:16pt}'
+        +'.sec-hdr{background:#0C1A2E;color:#fff;padding:8pt 12pt;font-size:10pt;font-weight:700;display:flex;justify-content:space-between;align-items:center}'
+        +'.sec-hdr span{font-size:8pt;color:#1D9E75;font-weight:400}'
+        +'</style></head><body>'
+        /* PORTADA */
+        +'<div style="background:#0C1A2E;color:#fff;padding:20pt 24pt;margin-bottom:20pt;border-radius:8pt">'
+        +'<div style="display:flex;justify-content:space-between;align-items:flex-start">'
+        +'<div><div style="font-size:22pt;font-weight:900;letter-spacing:3pt;color:#1D9E75">⚡ DINAMIT</div>'
+        +'<div style="font-size:9pt;color:rgba(255,255,255,.6);margin-top:2pt">Sistema Experto de Proyecciones NIIF Ecuador</div></div>'
+        +'<div style="text-align:right"><div style="font-size:8pt;color:rgba(255,255,255,.5)">Generado</div>'
+        +'<div style="font-size:9pt;color:#fff;font-weight:700">'+fecha+'</div>'
+        +'<div style="margin-top:8pt;background:#1D9E75;color:#fff;padding:4pt 10pt;border-radius:4pt;font-size:8pt;font-weight:700">PLAN PROYECCIONES $10</div></div></div>'
+        +'<div style="margin-top:16pt;padding-top:14pt;border-top:1pt solid rgba(255,255,255,.15)">'
+        +'<div style="font-size:17pt;font-weight:800;color:#fff">'+emp+'</div>'
+        +'<div style="font-size:9pt;color:rgba(255,255,255,.6);margin-top:3pt">RUC: '+ruc+' · Informe Financiero NIIF — Proyecciones 2026-2027</div></div></div>'
+        /* INDICADORES */
+        +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10pt;margin-bottom:16pt">';
+      var ind=d.indicadores||{};
+      [['\$f(cv("p26","ingresos"))','Ingresos Proy. 2026','#eff6ff','#1D6B45'],
+       ['\$f(cv("p27","ingresos"))','Ingresos Proy. 2027','#faf5ff','#7c3aed'],
+       ['\$f(cv("p27","ebit"))','EBIT Proy. 2027','#f0fdf4','#1D9E75'],
+       ['\$f(cv("p27","utilidadNeta"))','Utl. Neta Proy. 2027','#fefce8','#b45309']
+      ].forEach(function(x){
+        html+='<div style="background:'+x[2]+';border-radius:6pt;padding:10pt;border-top:3pt solid '+x[3]+'">'
+          +'<div style="font-size:14pt;font-weight:800;color:'+x[3]+'">'+eval(x[0])+'</div>'
+          +'<div style="font-size:7.5pt;color:#64748b;margin-top:2pt">'+x[1]+'</div></div>';
+      });
+      html+='</div>'
+        /* ERI */
+        +'<div class="section"><div class="sec-hdr">📋 ESTADO DE RESULTADOS INTEGRAL <span>4 Períodos USD</span></div>'
+        +'<table><thead><tr style="background:#1a3a55">'
+        +['CUENTA','2024 Real','2025 Real','2026 Proy NIC 1','2027 Proy NIIF 18'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
+        +'</tr></thead><tbody>';
+      [['Ingresos Totales (401)','ingresos',true],['(-) Costo de Ventas (501)','costo',false],['Utilidad Bruta','gb',true],['(-) Gastos Operativos','gastosOp',false],['★ EBIT (Res. Operativo)','ebit',true],['Utilidad Neta del Ejercicio','utilidadNeta',true]]
+        .forEach(function(r){html+=tRow([r[0],$f(cv('h24',r[1])),$f(cv('h25',r[1])),$f(cv('p26',r[1])),$f(cv('p27',r[1]))],false,r[2]);});
+      html+='</tbody></table></div>'
+        /* ESF */
+        +'<div class="section"><div class="sec-hdr">🏦 ESTADO DE SITUACIÓN FINANCIERA <span>4 Períodos USD</span></div>'
+        +'<table><thead><tr style="background:#1a3a55">'
+        +['CUENTA','2024 Real','2025 Real','2026 Proy','2027 Proy'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
+        +'</tr></thead><tbody>';
+      [['ACTIVO TOTAL','activo',true],['Activo Corriente','activoCorriente',false],['Activo No Corriente','activoNoCorriente',false],
+       ['PASIVO TOTAL','pasivo',true],['Pasivo Corriente','pasivoCorriente',false],['Pasivo No Corriente','pasivoNoCorriente',false],
+       ['PATRIMONIO TOTAL','patrimonio',true]]
+        .forEach(function(r){html+=tRow([r[0],$f(cv('h24',r[1])),$f(cv('h25',r[1])),$f(cv('p26',r[1])),$f(cv('p27',r[1]))],false,r[2]);});
+      html+='</tbody></table></div>'
+        /* ANÁLISIS IA */
+        +'<div class="section"><div class="sec-hdr">⚡ ANÁLISIS ESTRATÉGICO IA — CFO EJECUTIVO <span>DINAMIT v2.1</span></div>'
+        +'<div style="padding:14pt 16pt">'+fmtAnalisis(analisis)+'</div></div>'
+        /* FOOTER */
+        +'<div style="margin-top:16pt;padding-top:10pt;border-top:1pt solid #e5e7eb;display:flex;justify-content:space-between;align-items:center">'
+        +'<div style="font-size:7.5pt;color:#94a3b8">⚡ DINAMIT — Sistema Experto de Análisis Financiero NIIF Ecuador · CONFIDENCIAL</div>'
+        +'<div style="font-size:7.5pt;color:#94a3b8">'+fecha+' · '+emp+'</div></div>'
+        +'<div class="no-print" style="text-align:center;margin-top:20pt">'
+        +'<button onclick="window.print()" style="background:#0C1A2E;color:#fff;border:none;border-radius:8pt;padding:10pt 24pt;font-size:11pt;font-weight:700;cursor:pointer">🖨️ Imprimir / Guardar PDF</button></div>'
+        +'</body></html>';
+      var w=window.open('','_blank','width=900,height=700');
+      if(!w){alert('Por favor permite ventanas emergentes para ver el informe.');return;}
+      w.document.open(); w.document.write(html); w.document.close();
     };
 
     window.mostrarResultadosExt=function(d){

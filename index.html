@@ -3582,14 +3582,11 @@ function swTab(id,btn){
   if(_tabsLocked && _tabsAvanzadas.includes(id)){
     // Revertir el estado visual del botón (no activar)
     document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
-    // Mostrar mensaje de bloqueo
-    var msg = document.getElementById('tab-lock-msg');
-    if(!msg){
-      msg = document.createElement('div');
-      msg.id = 'tab-lock-msg';
-      msg.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0C1A2E;color:#fff;border:2px solid #1D9E75;border-radius:12px;padding:28px 36px;z-index:9999;text-align:center;max-width:380px;box-shadow:0 8px 32px rgba(0,0,0,0.5)';
-      msg.innerHTML = '<div style="font-size:2rem;margin-bottom:12px">🔒</div><div style="font-weight:700;font-size:1.1rem;margin-bottom:8px;color:#1D9E75">Acceso Restringido</div><div style="font-size:0.92rem;line-height:1.5;margin-bottom:18px">Esta información está disponible solo en las <strong>2 primeras consultas pagadas</strong> de cada sector.<br><br>Adquiera un plan adicional para acceder a nuevas empresas de este sector.</div><button onclick="document.getElementById(\'tab-lock-msg\').remove()" style="background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-weight:700;cursor:pointer;font-size:0.95rem">Entendido</button>';
-      document.body.appendChild(msg);
+    // Abrir directamente el modal de planes (misma UX que consultas agotadas)
+    if(_dashRow){
+      var _rN=String(_dashRow[F.ru]||'').replace(/\s/g,'').replace(/\.\d+$/,'').replace(/\D/g,'');
+      var _nM=_dashRow[F.nm]||'';
+      _mostrarModalPlanSelector(_rN, _nM);
     }
     return;
   }

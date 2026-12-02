@@ -1537,6 +1537,7 @@ async function preloadData(){
     window._PROY_ID=id;
     window._PROY_HIST=histBlock||'';
     window._PROY_FECHA=fecha||'';
+    window._PROY_ANALISIS=data.analisis||'';
     window._PROY_RENDER_INFORME=renderInformeDashboard;
 
     /* ═══ FUNCIONES GLOBALES plan $10 — deben estar en window (scripts en innerHTML no corren) ═══ */
@@ -1814,6 +1815,9 @@ textarea{width:100%;padding:9px 12px;background:#091525;border:1px solid #1a3a55
   <!-- Histórico Supercias (si disponible) -->
   <div id="_hist_block"></div>
 
+  <!-- Recomendaciones IA (analisis de Firestore) -->
+  <div id="_analisis_block"></div>
+
   <!-- Informe Ejecutivo Supercias -->
   <div class="card" style="padding:14px 16px">
     <div style="font-size:11px;font-weight:700;color:#7ab8d4;margin-bottom:8px">📋 Informe Ejecutivo Supercias</div>
@@ -1888,6 +1892,15 @@ var _esData24=window._PROY_ES24||null;
   if(hEl) hEl.innerHTML=window._PROY_HIST||'';
   if(mEl) mEl.textContent=_email;
   document.title='Proyecciones NIIF — '+_empresa;
+  /* Recomendaciones IA guardadas en Firestore (campo analisis) */
+  var aEl=document.getElementById('_analisis_block');
+  var _analisis=window._PROY_ANALISIS||'';
+  if(aEl&&_analisis){
+    aEl.innerHTML='<div style="background:#0C1A2E;border-radius:12px;padding:18px;margin-bottom:14px;border:1px solid rgba(167,139,250,.4)">'
+      +'<div style="font-size:11px;font-weight:700;color:#a78bfa;margin-bottom:12px">🤖 RECOMENDACIONES IA — DIAGNÓSTICO EJECUTIVO</div>'
+      +'<div style="font-size:12px;color:rgba(255,255,255,.85);line-height:1.75;white-space:pre-wrap">'+_analisis.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>'
+      +'</div>';
+  }
 })();
 var _CLAUDE_API_KEY='sk-ant-api03-xMHiJAVX1GcBwOxr-SrJYbfQJRjKnQJeaGVMXDqpgk-Vb9lGm4DV3gVVS3UFJX2d7VoGUTGDMX1Qgz1XYZA-YN4hkAAA';
 

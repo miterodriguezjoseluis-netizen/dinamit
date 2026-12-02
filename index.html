@@ -1387,7 +1387,8 @@ async function preloadData(){
 
   /* Genera analisis IA y lo guarda en Firestore si el campo está vacío */
   function _generarYGuardarAnalisis(data, informeId){
-    if(!informeId||!db) return;
+    if(!informeId) return;
+    var _fdb; try{_fdb=firebase.firestore();}catch(e){return;} if(!_fdb) return;
     var e25=data.esData||{}, e24=data.esData2||{};
     if(!Object.keys(e25).length&&!Object.keys(e24).length) return;
     function _h(o,k){return Number(o[k])||0;}
@@ -1409,7 +1410,7 @@ async function preloadData(){
           +'</div>';
       }
       /* Guardar en Firestore */
-      try{ db.collection('dinamit_informes').doc(informeId).update({analisis:txt}); }catch(e){}
+      try{ _fdb.collection('dinamit_informes').doc(informeId).update({analisis:txt}); }catch(e){}
     }).catch(function(){});
   }
 

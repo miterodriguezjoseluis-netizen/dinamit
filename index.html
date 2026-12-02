@@ -1414,6 +1414,7 @@ async function preloadData(){
     }).catch(function(){});
   }
 
+  window._generarAnalisisGlobal = _generarYGuardarAnalisis;
   function renderProyDashboard(data, id){
     var empresa=data.empresa||'';
     /* RUC display: Ecuador siempre 13 dígitos — rellenar ceros iniciales si faltan */

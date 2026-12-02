@@ -2637,6 +2637,31 @@ function searchByRuc(rucN){
 function renderResult(row){
   const nm=row[F.nm],ruc=row[F.ru],exp=row[F.ex],sc=row[F.sc],ci=row[F.ci];
 
+  // ── ACTUALIZAR ESTADO DE TABS ──────────────────────────────────────────────
+  // Determinar si las pestañas avanzadas están habilitadas para este RUC/sector
+  var rucN=String(ruc||'').replace(/\D/g,'');
+  window._tabsLocked = !_tabsHabilitadasParaRuc(rucN, sc);
+  // Actualizar indicador visual en botones de tabs
+  setTimeout(function(){
+    var lockTabs=['dash','eri','ind','vert','cmp','cmpab'];
+    lockTabs.forEach(function(tabId){
+      var btn=document.querySelector('.tab[onclick*="swTab(\''+tabId+'\'"]');
+      if(!btn) btn=document.querySelector('.tab[onclick*=\'swTab("'+tabId+'"\'"]');
+      // Buscar por contenido del onclick
+      document.querySelectorAll('.tab').forEach(function(t){
+        if(t.getAttribute('onclick')&&t.getAttribute('onclick').includes("'"+tabId+"'")){
+          if(window._tabsLocked){
+            t.setAttribute('title','🔒 Disponible en las 2 primeras consultas de este sector');
+            t.style.opacity='0.55';
+          } else {
+            t.removeAttribute('title');
+            t.style.opacity='';
+          }
+        }
+      });
+    });
+  },100);
+
   // VARIABLES BASE — todas según catálogo
   const c1=rv(row,'c1'),c101=rv(row,'c101'),c102=rv(row,'c102');
   const c10101=rv(row,'c10101'),c10103=rv(row,'c10103'),c10201=rv(row,'c10201');
@@ -3179,6 +3204,55 @@ function cmpRows(r24raw,r25raw){
 // ── CONTADOR DE CONSULTAS GRATUITAS ──────────────────────────────────────────
 var _CONSULTAS_GRATIS=2;
 
+// ── LÓGICA DE TABS POR SECTOR ─────────────────────────────────────────────
+// Las pestañas avanzadas (Dashboard, ERI, Indicadores, etc.) se habilitan
+// SOLO en las 2 primeras consultas de pago dentro de un mismo sector CIIU.
+// A partir de la 3ra consulta pagada en el mismo sector, las tabs se bloquean.
+
+var _MAX_TABS_SECTOR = 2; // máximo de consultas con tabs habilitadas por sector
+
+function _getSectorKey(sector){
+  // Normaliza el código CIIU (primeras 2 letras/dígitos) como clave de sector
+  if(!sector) return 'GEN';
+  return String(sector).substring(0,2).toUpperCase();
+}
+
+function _getSectorPagos(){
+  try{ return JSON.parse(localStorage.getItem('dinamit_sector_pagos')||'{}'); }catch(e){return {};}
+}
+
+function _registrarPagoSector(rucN, sector){
+  try{
+    var key = _getSectorKey(sector);
+    var sp = _getSectorPagos();
+    if(!sp[key]) sp[key] = [];
+    // Solo agregar si el RUC no está ya registrado en ese sector
+    if(!sp[key].includes(rucN)){
+      sp[key].push(rucN);
+      localStorage.setItem('dinamit_sector_pagos', JSON.stringify(sp));
+    }
+  }catch(e){}
+}
+
+function _tabsHabilitadasParaRuc(rucN, sector){
+  // Admin siempre tiene acceso
+  if(_adminLoggedIn) return true;
+  // Si no pagó, no tiene acceso
+  if(!_getRucDesbloqueado(rucN)) return false;
+  // Verificar posición en el sector
+  try{
+    var key = _getSectorKey(sector);
+    var sp = _getSectorPagos();
+    var lista = sp[key] || [];
+    var pos = lista.indexOf(rucN);
+    if(pos < 0) return false; // no registrado aún
+    return pos < _MAX_TABS_SECTOR; // posición 0 o 1 = 1ra o 2da consulta del sector
+  }catch(e){ return false; }
+}
+
+// Variable global que renderResult actualiza al mostrar resultados
+var _tabsLocked = true;
+
 function _getContador(){
   try{ return JSON.parse(localStorage.getItem('dinamit_consultas')||'{}'); }catch(e){return {};}
 }
@@ -3503,6 +3577,22 @@ ${or2?`
 function closeM(){document.getElementById('mo-bg').classList.remove('open');}
 
 function swTab(id,btn){
+  // Tabs avanzadas bloqueadas (excepto ESF que siempre muestra)
+  var _tabsAvanzadas = ['dash','eri','ind','vert','cmp','cmpab'];
+  if(_tabsLocked && _tabsAvanzadas.includes(id)){
+    // Revertir el estado visual del botón (no activar)
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+    // Mostrar mensaje de bloqueo
+    var msg = document.getElementById('tab-lock-msg');
+    if(!msg){
+      msg = document.createElement('div');
+      msg.id = 'tab-lock-msg';
+      msg.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0C1A2E;color:#fff;border:2px solid #1D9E75;border-radius:12px;padding:28px 36px;z-index:9999;text-align:center;max-width:380px;box-shadow:0 8px 32px rgba(0,0,0,0.5)';
+      msg.innerHTML = '<div style="font-size:2rem;margin-bottom:12px">🔒</div><div style="font-weight:700;font-size:1.1rem;margin-bottom:8px;color:#1D9E75">Acceso Restringido</div><div style="font-size:0.92rem;line-height:1.5;margin-bottom:18px">Esta información está disponible solo en las <strong>2 primeras consultas pagadas</strong> de cada sector.<br><br>Adquiera un plan adicional para acceder a nuevas empresas de este sector.</div><button onclick="document.getElementById(\'tab-lock-msg\').remove()" style="background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-weight:700;cursor:pointer;font-size:0.95rem">Entendido</button>';
+      document.body.appendChild(msg);
+    }
+    return;
+  }
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
   btn.classList.add('on');
   const dashStatic=document.getElementById('dash-static');
@@ -4685,7 +4775,8 @@ function handlePay(){
   var email=document.getElementById('pay-email-input')?document.getElementById('pay-email-input').value.trim():'';
   var method=document.getElementById('pay-method-sel')?document.getElementById('pay-method-sel').value:'transferencia';
   if(!email||!email.includes('@')){alert('Por favor ingresa tu email para recibir el informe.');return;}
-  var order={ruc:rucN,rucDisplay:rucRaw1,empresa:nm,email:email,method:method,ts:Date.now(),status:'pendiente',year:year};
+  var _sc1=(Array.isArray(r)?r[F.sc]:rv(r,'sc'))||'';
+  var order={ruc:rucN,rucDisplay:rucRaw1,empresa:nm,email:email,method:method,ts:Date.now(),status:'pendiente',year:year,sector:_sc1};
   console.log('[DINAMIT] Guardando orden:',order.empresa, order.ruc, order.status);
   saveOrder(order);
 }
@@ -4756,6 +4847,14 @@ function showPaySuccess(order){
       var rucN=String(order.ruc||'').replace(/\D/g,'');
       if(rucN) inf[rucN]=true;
       localStorage.setItem('dinamit_informe_confirmed',JSON.stringify(inf));
+      // ── REGISTRAR PAGO EN SECTOR para control de tabs ──────────────────────
+      // El sector se toma del último row consultado (_dashRow)
+      var sector = (_dashRow && _dashRow[F.sc]) ? _dashRow[F.sc] : null;
+      if(rucN && sector){
+        _registrarPagoSector(rucN, sector);
+        // Actualizar estado de tabs inmediatamente
+        window._tabsLocked = !_tabsHabilitadasParaRuc(rucN, sector);
+      }
       setTimeout(_actualizarHintConsultas,200);
     }catch(e){}
   }
@@ -7096,6 +7195,8 @@ function confirmProyOrder(idx){
   var conf=JSON.parse(localStorage.getItem('dinamit_proy_confirmed')||'{}');
   if(o.ruc) conf[o.ruc]=true;
   localStorage.setItem('dinamit_proy_confirmed',JSON.stringify(conf));
+  // Registrar en sector para control de tabs
+  if(o.ruc && o.sector){ _registrarPagoSector(String(o.ruc).replace(/\D/g,''), o.sector); }
   o.status='entregado';
 
   var linkInforme='https://miterodriguezjoseluis-netizen.github.io/dinamit/?informe='+o.id+'&plan=proy';

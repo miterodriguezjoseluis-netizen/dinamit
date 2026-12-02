@@ -1403,10 +1403,39 @@ async function preloadData(){
       window._PROY_ANALISIS=txt;
       /* Actualizar bloque visible si ya está en pantalla */
       var aEl=document.getElementById('_analisis_block');
+      function _renderAnalisis(txt){
+      // Convertir texto plano en HTML ejecutivo
+      var lines = txt.split('\n');
+      var html = '';
+      for(var i=0;i<lines.length;i++){
+        var l = lines[i].trim();
+        if(!l){html+='<div style="height:6px"></div>';continue;}
+        // Títulos principales en mayúsculas
+        if(/^(DIAGNÓSTICO EJECUTIVO|RECOMENDACIONES ESTRATÉGICAS|RECOMENDACIONES ESTRATÉGICAS PRIORIZADAS|CONCLUSIÓN EJECUTIVA|CONCLUSIÓN)/i.test(l)){
+          html+='<div style="font-size:11px;font-weight:800;color:#a78bfa;letter-spacing:1.2px;text-transform:uppercase;margin:16px 0 6px;border-bottom:1px solid rgba(167,139,250,.25);padding-bottom:4px">'+l+'</div>';
+        }
+        // Recomendación numerada (1. 2. 3. etc o con título en negrilla)
+        else if(/^\d+\.\s+/.test(l)||/^\*{1,2}[^*]+\*{1,2}$/.test(l)){
+          var clean=l.replace(/^\*+|\*+$/g,'').replace(/^\d+\.\s+/,'');
+          html+='<div style="font-size:12px;font-weight:700;color:#1D9E75;margin:12px 0 3px">'+clean+'</div>';
+        }
+        // Bullets con asterisco o guión
+        else if(/^[\*\-•]\s+/.test(l)){
+          var clean=l.replace(/^[\*\-•]\s+/,'');
+          html+='<div style="font-size:11.5px;color:rgba(255,255,255,.8);padding-left:14px;margin-bottom:2px;line-height:1.6">· '+clean+'</div>';
+        }
+        // Texto con negrilla markdown **texto**
+        else{
+          var formatted=l.replace(/\*\*([^*]+)\*\*/g,'<strong style="color:#e2e8f0">$1</strong>');
+          html+='<div style="font-size:11.5px;color:rgba(255,255,255,.75);line-height:1.7;margin-bottom:2px">'+formatted+'</div>';
+        }
+      }
+      return html;
+    }
       if(aEl){
-        aEl.innerHTML='<div style="background:#0C1A2E;border-radius:12px;padding:18px;margin-bottom:14px;border:1px solid rgba(167,139,250,.4)">'
-          +'<div style="font-size:11px;font-weight:700;color:#a78bfa;margin-bottom:12px">🤖 RECOMENDACIONES IA — DIAGNÓSTICO EJECUTIVO</div>'
-          +'<div style="font-size:12px;color:rgba(255,255,255,.85);line-height:1.75;white-space:pre-wrap">'+txt.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>'
+        aEl.innerHTML='<div style="background:#0C1A2E;border-radius:12px;padding:20px 24px;margin-bottom:14px;border:1px solid rgba(167,139,250,.35);box-shadow:0 2px 16px rgba(167,139,250,.08)">'
+          +'<div style="font-size:10px;font-weight:800;color:#a78bfa;letter-spacing:1.5px;margin-bottom:14px;text-transform:uppercase">⚡ Análisis Estratégico IA — DINAMIT</div>'
+          +_renderAnalisis(txt)
           +'</div>';
       }
       /* Guardar en Firestore */
@@ -1928,9 +1957,29 @@ var _esData24=window._PROY_ES24||null;
   var aEl=document.getElementById('_analisis_block');
   var _analisis=window._PROY_ANALISIS||'';
   if(aEl&&_analisis){
-    aEl.innerHTML='<div style="background:#0C1A2E;border-radius:12px;padding:18px;margin-bottom:14px;border:1px solid rgba(167,139,250,.4)">'
-      +'<div style="font-size:11px;font-weight:700;color:#a78bfa;margin-bottom:12px">🤖 RECOMENDACIONES IA — DIAGNÓSTICO EJECUTIVO</div>'
-      +'<div style="font-size:12px;color:rgba(255,255,255,.85);line-height:1.75;white-space:pre-wrap">'+_analisis.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>'
+    function _renderAnalisis2(txt){
+      var lines=txt.split('\n'),html='';
+      for(var i=0;i<lines.length;i++){
+        var l=lines[i].trim();
+        if(!l){html+='<div style="height:6px"></div>';continue;}
+        if(/^(DIAGNÓSTICO EJECUTIVO|RECOMENDACIONES ESTRATÉGICAS|RECOMENDACIONES ESTRATÉGICAS PRIORIZADAS|CONCLUSIÓN EJECUTIVA|CONCLUSIÓN)/i.test(l)){
+          html+='<div style="font-size:11px;font-weight:800;color:#a78bfa;letter-spacing:1.2px;text-transform:uppercase;margin:16px 0 6px;border-bottom:1px solid rgba(167,139,250,.25);padding-bottom:4px">'+l+'</div>';
+        } else if(/^\d+\.\s+/.test(l)||/^\*{1,2}[^*]+\*{1,2}$/.test(l)){
+          var clean=l.replace(/^\*+|\*+$/g,'').replace(/^\d+\.\s+/,'');
+          html+='<div style="font-size:12px;font-weight:700;color:#1D9E75;margin:12px 0 3px">'+clean+'</div>';
+        } else if(/^[\*\-•]\s+/.test(l)){
+          var clean2=l.replace(/^[\*\-•]\s+/,'');
+          html+='<div style="font-size:11.5px;color:rgba(255,255,255,.8);padding-left:14px;margin-bottom:2px;line-height:1.6">· '+clean2+'</div>';
+        } else {
+          var fmt=l.replace(/\*\*([^*]+)\*\*/g,'<strong style="color:#e2e8f0">$1</strong>');
+          html+='<div style="font-size:11.5px;color:rgba(255,255,255,.75);line-height:1.7;margin-bottom:2px">'+fmt+'</div>';
+        }
+      }
+      return html;
+    }
+    aEl.innerHTML='<div style="background:#0C1A2E;border-radius:12px;padding:20px 24px;margin-bottom:14px;border:1px solid rgba(167,139,250,.35);box-shadow:0 2px 16px rgba(167,139,250,.08)">'
+      +'<div style="font-size:10px;font-weight:800;color:#a78bfa;letter-spacing:1.5px;margin-bottom:14px;text-transform:uppercase">⚡ Análisis Estratégico IA — DINAMIT</div>'
+      +_renderAnalisis2(_analisis)
       +'</div>';
   }
 })();
@@ -2280,18 +2329,37 @@ function descargaExtPDF(){
 
     /* ── parsear recomendaciones de Claude ── */
     function extractRecomendaciones(txt){
-      if(!txt) return '<p style="color:#888">Análisis ejecutivo no disponible.</p>';
-      /* Buscar la sección 6 */
-      var sec6Match=txt.match(/6\.[^\n]*RECOMENDACIONES?[\s\S]{0,5000}/i);
-      var src=sec6Match?sec6Match[0]:txt;
-      /* Limpiar markdown */
-      return src
-        .replace(/═{3,}/g,'')
-        .replace(/^#{1,3}\s+(.+)$/gm,'<h4 style="color:#0C1A2E;margin:14px 0 6px;font-size:14px">$1</h4>')
-        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
-        .replace(/^[\-\•]\s+(.+)$/gm,'<div style="padding:4px 0 4px 16px;border-left:3px solid #1D9E75;margin:5px 0;font-size:13px">$1</div>')
-        .replace(/\n{2,}/g,'<br>')
-        .replace(/\n/g,' ');
+      if(!txt) return '<p style="color:#94a3b8;font-style:italic;padding:20px 0">Análisis ejecutivo no disponible.</p>';
+      var lines=txt.split('\n'), html='', inRec=false;
+      for(var i=0;i<lines.length;i++){
+        var l=lines[i].trim();
+        if(!l){html+='<div style="height:8px"></div>';continue;}
+        /* Título principal — DIAGNÓSTICO, RECOMENDACIONES, CONCLUSIÓN */
+        if(/^(DIAGNÓSTICO EJECUTIVO|INFORME EJECUTIVO|RECOMENDACIONES ESTRATÉGICAS( PRIORIZADAS)?|CONCLUSIÓN EJECUTIVA|CONCLUSIÓN)/i.test(l)){
+          html+='<div style="font-size:10px;font-weight:800;color:#1D9E75;letter-spacing:1.4px;text-transform:uppercase;margin:20px 0 8px;padding-bottom:5px;border-bottom:2px solid rgba(29,158,117,.2)">'+l+'</div>';
+          inRec=/RECOMENDACION/i.test(l);
+        }
+        /* Recomendación numerada: 1. Título o **Título** */
+        else if(inRec&&(/^\d+\.\s+/.test(l)||/^\*{1,2}[^*]+\*{1,2}:?$/.test(l))){
+          var clean=l.replace(/^\*+|\*+:?$/g,'').replace(/^\d+\.\s+/,'');
+          html+='<div style="background:#f0fdf9;border-left:3px solid #1D9E75;border-radius:0 6px 6px 0;padding:8px 14px;margin:10px 0 4px;font-size:12.5px;font-weight:700;color:#0C1A2E">'+clean+'</div>';
+        }
+        /* Sub-items con * o - */
+        else if(/^[*\-•]\s+/.test(l)){
+          var ci=l.replace(/^[*\-•]\s+/,'').replace(/\*\*([^*]+)\*\*/g,'<strong style="color:#0C1A2E">$1</strong>');
+          html+='<div style="font-size:12px;color:#374151;padding:3px 0 3px 20px;line-height:1.65;position:relative"><span style="position:absolute;left:8px;color:#1D9E75">›</span>'+ci+'</div>';
+        }
+        /* Línea con formato **negrita**: valor */
+        else if(/\*\*/.test(l)){
+          var fmt=l.replace(/\*\*([^*]+)\*\*/g,'<strong style="color:#0C1A2E;font-weight:700">$1</strong>');
+          html+='<div style="font-size:12px;color:#374151;line-height:1.7;margin-bottom:2px">'+fmt+'</div>';
+        }
+        /* Texto normal */
+        else{
+          html+='<div style="font-size:12px;color:#4b5563;line-height:1.75;margin-bottom:2px">'+l+'</div>';
+        }
+      }
+      return '<div style="font-family:Arial,sans-serif">'+html+'</div>';
     }
 
     /* ── datos año anterior ── */

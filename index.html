@@ -1387,14 +1387,13 @@ async function preloadData(){
 
   /* Genera analisis IA y lo guarda en Firestore si el campo está vacío */
   function _generarYGuardarAnalisis(data, informeId){
-    if(!informeId) return;
-    var _fdb; try{_fdb=firebase.firestore();}catch(e){return;} if(!_fdb) return;
+    if(!informeId||!db) return;
     var e25=data.esData||{}, e24=data.esData2||{};
     if(!Object.keys(e25).length&&!Object.keys(e24).length) return;
     function _h(o,k){return Number(o[k])||0;}
     var hist24=Object.keys(e24).length?'HISTÓRICO 2024 (USD reales):\nActivo='+_h(e24,'c1')+' Pasivo='+_h(e24,'c2')+' Patrimonio='+_h(e24,'c3')+'\nIngresos='+_h(e24,'c401')+' CostoVentas='+_h(e24,'c501')+' UtilidadBruta='+_h(e24,'gb')+'\nGastosOp='+_h(e24,'c502')+' UtilidadNeta='+_h(e24,'c607'):'';
     var hist25=Object.keys(e25).length?'HISTÓRICO 2025 (USD reales):\nActivo='+_h(e25,'c1')+' Pasivo='+_h(e25,'c2')+' Patrimonio='+_h(e25,'c3')+'\nIngresos='+_h(e25,'c401')+' CostoVentas='+_h(e25,'c501')+' UtilidadBruta='+_h(e25,'gb')+'\nGastosOp='+_h(e25,'c502')+' UtilidadNeta='+_h(e25,'c607'):'';
-    var prompt='Eres un experto en NIIF Ecuador (Supercias). Empresa: '+(data.empresa||'')+' | RUC: '+(data.ruc||'')+'\n\n'+hist24+'\n\n'+hist25+'\n\nGenera un análisis financiero ejecutivo completo en español con estas secciones:\n1. DIAGNÓSTICO EJECUTIVO (3-4 líneas con cifras clave)\n2. FORTALEZAS FINANCIERAS\n3. RIESGOS Y ALERTAS\n4. INDICADORES CLAVE (liquidez, endeudamiento, ROE, margen neto)\n5. TENDENCIA 2024-2025\n6. RECOMENDACIONES EJECUTIVAS (mínimo 5 recomendaciones accionables con impacto estimado)\n\nSé específico con cifras. Usa formato claro con subtítulos.';
+    var prompt='Eres un asesor financiero estratégico de primer nivel — equivalente a un CFO externo con 20 años de experiencia en empresas ecuatorianas. Tu cliente es la alta dirección de '+(data.empresa||'la empresa')+' (RUC: '+(data.ruc||'')+').\n\n'+hist24+'\n\n'+hist25+'\n\nRedacta un informe ejecutivo de recomendaciones estratégicas en español profesional, con el tono de un consejero de confianza que habla al Directorio. El informe debe:\n\n- Comenzar con un DIAGNÓSTICO EJECUTIVO de 3-4 líneas que resuma la posición financiera con cifras concretas y una valoración clara de la salud del negocio\n- Presentar exactamente 5 RECOMENDACIONES ESTRATÉGICAS priorizadas (de mayor a menor urgencia), cada una con:\n  * Título de acción claro (ej: "Acelerar recuperación de cartera")\n  * Contexto breve: por qué es prioritaria ahora (con cifras del historial)\n  * Acción concreta recomendada en 60-90 días\n  * Impacto estimado en el negocio (en USD o en % de mejora)\n- Cerrar con una CONCLUSIÓN EJECUTIVA de 3 líneas que sintetice la hoja de ruta y el potencial de mejora\n\nTono: consultor senior hablando al CEO/Directorio — directo, propositivo, orientado a decisiones. NO uses lenguaje de auditoría ni señales errores contables de forma negativa. Transforma cualquier debilidad en una oportunidad de mejora con enfoque estratégico. Usa cifras reales del historial. SIN asteriscos dobles de markdown. Extensión: 500-700 palabras.';
     fetch('https://dinamit-claude-proxy.miterodriguezjoseluis.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2000,messages:[{role:'user',content:prompt}]})})
     .then(function(r){return r.json();})
     .then(function(res){
@@ -1410,7 +1409,7 @@ async function preloadData(){
           +'</div>';
       }
       /* Guardar en Firestore */
-      try{ _fdb.collection('dinamit_informes').doc(informeId).update({analisis:txt}); }catch(e){}
+      try{ db.collection('dinamit_informes').doc(informeId).update({analisis:txt}); }catch(e){}
     }).catch(function(){});
   }
 
@@ -6398,25 +6397,24 @@ function deliverInformeAutomatico(orderId, order){
   }
 
   /* ── Prompt Claude — solo recomendaciones ejecutivas ── */
-  var prompt='Eres DINAMIT, sistema experto de análisis financiero NIIF para Ecuador. '
-    +'Con base en los siguientes datos REALES de Supercias, genera ÚNICAMENTE la sección de Recomendaciones Ejecutivas para el cliente:\n\n'
+  var prompt='Eres un asesor financiero estratégico de primer nivel — equivalente a un CFO externo con 20 años de experiencia en empresas ecuatorianas. Tu cliente es la alta dirección de la empresa analizada.\n\n'
+    +'Con base en los siguientes datos REALES de Supercias Ecuador:\n\n'
     +datosReales+'\n'
-    +'INSTRUCCIONES:\n'
-    +'1. Genera exactamente 5 recomendaciones ejecutivas accionables y priorizadas\n'
-    +'2. Cada recomendación: título en negrita + explicación de 2-3 líneas con impacto esperado\n'
-    +'3. Cierra con conclusión ejecutiva de 3 líneas\n'
-    +'4. Redacta en español profesional para gerentes y directivos\n'
-    +'5. Menciona la norma NIIF aplicable en cada recomendación cuando corresponda\n'
-    +'6. SIN asteriscos dobles de markdown — usa solo guiones para listas\n'
-    +'7. Extensión: 400-600 palabras\n'
-    +'8. Este informe es CONFIDENCIAL para uso ejecutivo del cliente de DINAMIT';
+    +'Redacta las RECOMENDACIONES ESTRATÉGICAS EJECUTIVAS en español profesional, con el tono de un consejero de confianza que habla directamente al Directorio o al CEO. El informe debe:\n\n'
+    +'- Presentar exactamente 5 recomendaciones estratégicas priorizadas (mayor a menor urgencia), cada una con:\n'
+    +'  * Título de acción ejecutiva clara y propositiva\n'
+    +'  * Contexto breve: por qué es prioritaria ahora (con cifras reales del Supercias)\n'
+    +'  * Acción concreta recomendada en un horizonte de 60-90 días\n'
+    +'  * Impacto estimado en el negocio: en USD o % de mejora esperada\n'
+    +'- Cerrar con una CONCLUSIÓN EJECUTIVA de 3 líneas: hoja de ruta resumida y potencial de mejora\n\n'
+    +'Tono: consultor senior — directo, propositivo, orientado a decisiones estratégicas. NO uses lenguaje de auditoría ni señales debilidades contables de forma negativa o áspera. Transforma cualquier área de mejora en una oportunidad de crecimiento o eficiencia. Usa cifras reales. SIN asteriscos dobles de markdown. Extensión: 450-600 palabras. Este documento es CONFIDENCIAL para uso ejecutivo del cliente de DINAMIT.';
 
   fetch('https://dinamit-claude-proxy.miterodriguezjoseluis.workers.dev',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
       model:'claude-haiku-4-5-20251001',
-      max_tokens:1200,
+      max_tokens:1800,
       messages:[{role:'user',content:prompt}]
     })
   })
@@ -7684,6 +7682,4 @@ window._patchAdminConfirmProy=function(){
 </script>
 
 </body></html>
-
-
 

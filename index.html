@@ -3938,10 +3938,14 @@ function _consultasUsadas(){
   return c.total||0;
 }
 function _mostrarModalPlanSelector(rucN,nm){
+  // Capturar el row AHORA (antes de cualquier re-render) y guardarlo en closure
+  var _savedRow=_moOpenRow;
   // Modal para elegir $1 o $10
   var overlay=document.createElement('div');
   overlay.id='plan-selector-overlay';
   overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  // Guardar el row en el overlay para recuperarlo al hacer clic
+  overlay._savedRow=_savedRow;
   overlay.innerHTML=`
     <div style="background:#0C1A2E;border-radius:16px;border:1px solid #1a3a55;max-width:380px;width:100%;padding:24px">
       <div style="text-align:center;margin-bottom:16px">
@@ -3978,25 +3982,21 @@ function _mostrarModalPlanSelector(rucN,nm){
 }
 function _elegirPlan1(rucN){
   var o=document.getElementById('plan-selector-overlay');
+  // Recuperar el row guardado en el overlay ANTES de removerlo
+  var savedRow=o&&o._savedRow?o._savedRow:null;
   if(o) o.remove();
-  // rucN puede llegar como string desde el onclick HTML — convertir a número para bs()
-  var rnNum=+rucN;
+  // Restaurar _moOpenRow desde el row guardado si se perdió
+  if(savedRow) _moOpenRow=savedRow;
   if(_moOpenRow) openInformeModal();
-  else {
-    var row=bs(D[year],isNaN(rnNum)?rucN:rnNum);
-    if(row){_moOpenRow=row; openInformeModal();}
-    else { alert('No se pudo cargar la empresa. Vuelve a buscarla.'); }
-  }
+  else { alert('No se pudo cargar la empresa. Vuelve a buscarla.'); }
 }
 function _elegirPlan10(rucN){
   var o=document.getElementById('plan-selector-overlay');
+  // Recuperar el row guardado en el overlay ANTES de removerlo
+  var savedRow=o&&o._savedRow?o._savedRow:null;
   if(o) o.remove();
-  // rucN puede llegar como string desde el onclick HTML — convertir a número para bs()
-  var rnNum=+rucN;
-  if(!_moOpenRow){
-    var row=bs(D[year],isNaN(rnNum)?rucN:rnNum);
-    if(row) _moOpenRow=row;
-  }
+  // Restaurar _moOpenRow desde el row guardado si se perdió
+  if(savedRow) _moOpenRow=savedRow;
   openProyModal();
 }
 

@@ -3961,9 +3961,8 @@ function openMo(type,rucN){
     var c=_getContador(); var vistos=c.vistos||{};
     var esNuevo=!vistos[rucN]; // primera vez viendo este RUC
     if(esNuevo && usado>=_CONSULTAS_GRATIS){
-      // Mostrar modal de selección de plan
+      // Mostrar modal de selección de plan (no registrar analytics aquí — se registra una vez que el RUC esté desbloqueado)
       const nm=row[F.nm]||rucN;
-      _registrarAnalytica(rucN, row); // registrar aunque llegue al paywall
       _mostrarModalPlanSelector(rucN,nm);
       return;
     }
@@ -6412,7 +6411,7 @@ function renderAdminDashboard(el, all){
           +'</div>'
           +'<div style="display:flex;gap:5px;flex-wrap:wrap">'
           +'<button onclick="confirmOrderById(\''+o.id+'\')" style="background:#1D9E75;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:10px;font-weight:800;cursor:pointer">✅ Confirmar</button>'
-          +'<a href="https://wa.me/593'+String(o.tel||'').replace(/^0/,'')+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 12px;font-size:10px;font-weight:700;text-decoration:none">📱 '+o.tel+'</a>'
+          +'<a href="https://wa.me/593980379867?text='+encodeURIComponent('Hola José Luis, mi pedido:\nEmpresa: '+(o.empresa||o.ruc)+'\nRUC: '+o.ruc+'\nPlan: $1 Informe\nCorreo: '+(o.email||'')+'\nMétodo: '+(o.method||'transferencia'))+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 12px;font-size:10px;font-weight:700;text-decoration:none">📱 WS</a>'
           +'<button onclick="rejectOrderById(\''+o.id+'\')" style="background:transparent;color:#ff5555;border:1px solid #3a1515;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer">✗</button>'
           +'</div></div>';
       }).join('')
@@ -6495,13 +6494,13 @@ function renderAdminOrders(){
         +'<span style="color:'+sc+';font-size:9px;font-weight:700;background:'+sc+'1a;border-radius:4px;padding:3px 7px;margin-left:8px;white-space:nowrap">'+sl+'</span>'
         +'</div>'
         +'<div style="color:rgba(255,255,255,.4);font-size:9px;margin-bottom:8px">'
-        +(o.method||'transferencia')+' · 📱 '+(o.tel||'')+' · '+(o.ts?new Date(o.ts).toLocaleString('es-EC'):'sin fecha')
+        +(o.method||'transferencia')+' · '+(o.ts?new Date(o.ts).toLocaleString('es-EC'):'sin fecha')
         +(o.email?' · 📧 '+o.email:'')
         +'</div>'
         +'<div style="display:flex;gap:5px;flex-wrap:wrap">'
         +(st==='pendiente'?
           '<button onclick="'+(o.modulo==='proyecciones'?'confirmProyOrderById':'confirmOrderById')+'(\''+o.id+'\')" style="background:#1D9E75;color:#fff;border:none;border-radius:6px;padding:6px 11px;font-size:10px;font-weight:800;cursor:pointer">✅ Confirmar'+(o.modulo==='proyecciones'?' $10':' $1')+'</button>'
-          +'<a href="https://wa.me/593'+String(o.tel||'').replace(/^0/,'')+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 11px;font-size:10px;font-weight:700;text-decoration:none">📱 WS</a>'
+          +'<a href="https://wa.me/593980379867?text='+encodeURIComponent('Hola José Luis, mi pedido:\nEmpresa: '+(o.empresa||o.ruc)+'\nRUC: '+o.ruc+'\nPlan: '+(o.modulo==='proyecciones'?'$10 Proyecciones':'$1 Informe')+'\nCorreo: '+(o.email||'')+'\nMétodo: '+(o.method||'transferencia'))+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 11px;font-size:10px;font-weight:700;text-decoration:none">📱 WS</a>'
           +'<button onclick="rejectOrderById(\''+o.id+'\')" style="background:transparent;color:#ff5555;border:1px solid #3a1515;border-radius:6px;padding:6px 10px;font-size:10px;cursor:pointer">✗ Rechazar</button>'
         :'')
         +(o.informeId||o.id?
@@ -6519,7 +6518,13 @@ function renderAdminAnalytics(el){
     el.innerHTML='<div style="color:#f87171;font-size:12px;text-align:center;padding:20px">Firebase no disponible</div>'; return;
   }
   var currentUser=firebase.auth().currentUser;
-  if(!currentUser){ el.innerHTML='<div style="color:#f87171;font-size:12px;padding:20px">Sesión no autenticada. Cierra y vuelve a abrir el panel.</div>'; return; }
+  if(!currentUser){
+    firebase.auth().onAuthStateChanged(function(user){
+      if(user) renderAdminAnalytics(el);
+      else el.innerHTML='<div style="color:#f87171;font-size:12px;padding:20px">Sesión no autenticada. Cierra y vuelve a abrir el panel.</div>';
+    });
+    return;
+  }
 
   // Leer analytics Y órdenes en paralelo para cruzar datos
   var pAnalytics=firebase.firestore().collection('dinamit_analytics')
@@ -6571,6 +6576,10 @@ function renderAdminAnalytics(el){
           });
         }
       });
+
+      // Asegurarse que _adminOrders tenga las órdenes para que confirmProyOrderById funcione
+      // aunque el admin haya abierto Analytics directamente sin pasar por Dashboard/Órdenes
+      if(!_adminOrders||!_adminOrders.length) _adminOrders=orders;
 
       _buildAnalyticsUI(el, docs, orders);
     })
@@ -6710,12 +6719,12 @@ function _buildAnalyticsUI(el, docs, orders){
       html+='<div style="background:#0C1A2E;border-radius:8px;padding:10px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
       html+='<div style="flex:1;min-width:0">';
       html+='<div style="font-size:11px;font-weight:700;color:#fff">'+o.empresa+'<span style="margin-left:6px;font-size:9px;padding:2px 6px;border-radius:4px;background:'+planColor+'22;color:'+planColor+'">'+planLabel+'</span></div>';
-      html+='<div style="font-size:9px;color:rgba(255,255,255,.4)">RUC '+o.ruc+' · 📧 '+(o.email||'')+(o.tel?' · 📱 '+o.tel:'')+'</div>';
+      html+='<div style="font-size:9px;color:rgba(255,255,255,.4)">RUC '+o.ruc+' · 📧 '+(o.email||'')+'</div>';
       html+='<div style="font-size:9px;color:rgba(255,255,255,.3)">'+new Date(o.ts||0).toLocaleString('es-EC')+'</div>';
       html+='</div>';
       html+='<div style="display:flex;gap:5px;flex-shrink:0">';
       html+='<button onclick="'+(esProy?'confirmProyOrderById':'confirmOrderById')+'(\''+o.id+'\')" style="background:#1D9E75;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:10px;font-weight:800;cursor:pointer">✅ Confirmar</button>';
-      html+='<a href="https://wa.me/593'+String(o.tel||'').replace(/^0/,'')+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 8px;font-size:10px;font-weight:700;text-decoration:none">📱 WS</a>';
+      html+='<a href="https://wa.me/593980379867?text='+encodeURIComponent('Hola José Luis, mi pedido:\nEmpresa: '+(o.empresa||o.ruc)+'\nRUC: '+o.ruc+'\nPlan: '+(esProy?'$10 Proyecciones':'$1 Informe')+'\nCorreo: '+(o.email||'')+'\nMétodo: '+(o.method||'transferencia'))+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 8px;font-size:10px;font-weight:700;text-decoration:none">📱 WS</a>';
       html+='<button onclick="rejectOrderById(\''+o.id+'\')" style="background:transparent;color:#ff5555;border:1px solid #3a1515;border-radius:6px;padding:6px 8px;font-size:10px;cursor:pointer">✗</button>';
       html+='</div></div>';
     });
@@ -7467,7 +7476,8 @@ function handleProyPay(){
 }
 
 function saveProyOrder(order){
-  if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
+  // Esperar a que Firebase esté inicializado antes de guardar
+  function _doSave(){
     firebase.firestore().collection('dinamit_orders').add(order).then(function(doc){
       order.id=doc.id;
       // Enviar email de confirmación al cliente (mismo flujo que plan $1)
@@ -7480,25 +7490,42 @@ function saveProyOrder(order){
             to_name:      order.empresa||order.ruc,
             empresa:      order.empresa||order.ruc,
             ruc:          order.ruc,
-            tipo_informe: 'Histórico + Proyecciones NIIF 18',
+            tipo_informe: 'Histórico + Proyecciones NIIF 18 — Plan $10',
             metodo:       order.method||'transferencia',
             pedido_id:    order.id||'N/A',
             name:         order.empresa||order.ruc,
-            email:        order.email
+            email:        order.email,
+            link_informe: 'Pendiente de confirmación de pago',
+            s1:'', s2:'', s3:'', s4:'', s5:''
           }
         ).then(function(){
           console.log('[DINAMIT] Email $10 enviado a '+order.email);
         }).catch(function(err){
           console.error('[DINAMIT] EmailJS $10 error:',err);
+          // Intentar de todas formas — no bloquear el flujo
         });
       }
       showProyPaySuccess(order);
     }).catch(function(){ showProyPaySuccess(order); });
+  }
+  // Esperar Firebase (hasta 10s), luego guardar
+  if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
+    _doSave();
   } else {
-    var pending=JSON.parse(localStorage.getItem('dinamit_pending')||'[]');
-    order.id='local_'+Date.now(); pending.push(order);
-    localStorage.setItem('dinamit_pending',JSON.stringify(pending));
-    showProyPaySuccess(order);
+    initFirebase();
+    var _t=0, _iv=setInterval(function(){
+      _t+=300;
+      if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
+        clearInterval(_iv); _doSave();
+      } else if(_t>10000){
+        clearInterval(_iv);
+        // Fallback localStorage si Firebase no arranca
+        var pending=JSON.parse(localStorage.getItem('dinamit_pending')||'[]');
+        order.id='local_'+Date.now(); pending.push(order);
+        localStorage.setItem('dinamit_pending',JSON.stringify(pending));
+        showProyPaySuccess(order);
+      }
+    },300);
   }
 }
 

@@ -7330,7 +7330,7 @@ function _isProyPaid(rucN){
 function openProyModal(){
   var row=_moOpenRow;
   if(!row){alert('Por favor consulta primero una empresa.');return;}
-  var nm=rv(row,'nm')||'',rucN=rv(row,'ru')||'';
+  var nm=row[3]||row[F.nm]||'', rucN=String(row[1]||row[F.ru]||'');
 
   // Admin siempre tiene acceso
   if(_adminLoggedIn){
@@ -8199,8 +8199,8 @@ function confirmProyOrder(idx){
 function downloadProyExcel(){
   if(!_proyData){alert('Primero genera las proyecciones.');return;}
   var row=_moOpenRow;
-  var nm=row?rv(row,'nm'):'Empresa';
-  var rucN=row?rv(row,'ru'):'';
+  var nm=row?(row[3]||row[F.nm]||'Empresa'):'Empresa';
+  var rucN=row?String(row[1]||row[F.ru]||''):'';
   var d=_proyData;
   var _h24raw=d.historico&&d.historico['2024']?d.historico['2024']:{};
   var _h25raw=d.historico&&d.historico['2025']?d.historico['2025']:{};
@@ -8884,8 +8884,8 @@ function _downloadProyExcelFallback(nm,rucN,d,h24,h25,p26,p27,op27,inv27,fin27,m
 function downloadProyPDF(){
   if(!_proyData){alert('Primero genera las proyecciones.');return;}
   var row=_moOpenRow;
-  var nm=row?rv(row,'nm'):'Empresa';
-  var rucN=row?rv(row,'ru'):'';
+  var nm=row?(row[3]||row[F.nm]||'Empresa'):'Empresa';
+  var rucN=row?String(row[1]||row[F.ru]||''):'';
   var d=_proyData;
   var h25=d.historico?.['2025']||{};
   var p26=d.proyNIC1_2026||{};

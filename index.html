@@ -8190,8 +8190,8 @@ function downloadProyExcel(){
   var nm=row?rv(row,'nm'):'Empresa';
   var rucN=row?rv(row,'ru'):'';
   var d=_proyData;
-  var h24=d.historico&&d.historico['2024']?d.historico['2024']:{};
-  var h25=d.historico&&d.historico['2025']?d.historico['2025']:{};
+  var _h24raw=d.historico&&d.historico['2024']?d.historico['2024']:{};
+  var _h25raw=d.historico&&d.historico['2025']?d.historico['2025']:{};
   var p26=d.proyNIC1_2026||{};
   var p27=d.proyNIIF18_2027||{};
   var op27=p27.actividades_operacion||{};
@@ -8199,6 +8199,84 @@ function downloadProyExcel(){
   var fin27=p27.actividades_financiacion||{};
   var mpm27=p27.mpm||{};
   var ind=d.indicadores||{};
+
+  // ── Mapeo catálogo Supercias → claves amigables ─────────────────────
+  // Soporta tanto el formato Supercias (c401,c501…) como el formato amigable
+  function _xv(o,amig,scias){
+    var v=o[amig];
+    if(v!==undefined&&v!==null&&v!==''&&Number(v)!==0) return Number(v)||0;
+    if(scias){var v2=o[scias]; if(v2!==undefined&&v2!==null&&v2!=='') return Number(v2)||0;}
+    return 0;
+  }
+  function mapH(o){
+    // Utlidad bruta puede venir como 'gb', 'utilidadBruta', o calculada
+    var ing  = _xv(o,'ingresos','c401');
+    var costo= _xv(o,'costo','c501') || _xv(o,'costoVentas','c501');
+    var gb   = _xv(o,'utilidadBruta','gb') || (ing-costo);
+    var gop  = _xv(o,'gastosOp','c502') || (_xv(o,'gastosVentas','')+_xv(o,'gastosAdmin',''));
+    var ebit = _xv(o,'ebit','c600') || (gb-gop);
+    var uai  = _xv(o,'utilidadAntesImpuestos','') || _xv(o,'utilidadAntesIR','') || ebit;
+    var ir   = _xv(o,'impuestoRenta','') || (uai*0.25);
+    var un   = _xv(o,'utilidadNeta','c607') || (uai-ir);
+    var dep  = _xv(o,'depreciacion','') || _xv(o,'depreciation','');
+    var ebitda = _xv(o,'ebitda','') || (ebit+dep);
+    var act  = _xv(o,'activo','c1') || _xv(o,'activoTotal','c1');
+    var pas  = _xv(o,'pasivo','c2') || _xv(o,'pasivoTotal','c2');
+    var pat  = _xv(o,'patrimonio','c3') || _xv(o,'patrimonioTotal','c3') || (act-pas);
+    var actC = _xv(o,'activoCorriente','c101') || _xv(o,'activoCte','c101');
+    var actNC= _xv(o,'activoNoCorriente','c102') || _xv(o,'activoNoCte','c102') || (act-actC);
+    var pasC = _xv(o,'pasivoCorriente','c201') || _xv(o,'pasivoCte','c201');
+    var pasNC= _xv(o,'pasivoNoCorriente','c202') || _xv(o,'pasivoNoCte','c202') || (pas-pasC);
+    var cap  = _xv(o,'capital','c30101');
+    var gv   = _xv(o,'gastosVentas','') || (gop*0.5);
+    var ga   = _xv(o,'gastosAdmin','') || (gop*0.5);
+    return {ing:ing,costo:costo,gb:gb,gv:gv,ga:ga,gop:gop,ebit:ebit,uai:uai,ir:ir,un:un,dep:dep,ebitda:ebitda,
+            act:act,pas:pas,pat:pat,actC:actC,actNC:actNC,pasC:pasC,pasNC:pasNC,cap:cap};
+  }
+  var h24=mapH(_h24raw);
+  var h25=mapH(_h25raw);
+
+  // Normalizar p26 (puede tener claves Supercias o amigables)
+  var p26m=mapH(p26);
+  // Si p26m trae ceros en ingresos pero p26 tiene gastosOp directo, corregir
+  if(p26m.ing===0&&p26.c401) p26m=mapH({ingresos:p26.c401,costo:p26.c501,gb:p26.gb,gastosOp:p26.c502,ebit:p26.c600,utilidadNeta:p26.c607,activo:p26.c1,pasivo:p26.c2});
+
+  // Normalizar claves de inv27 y fin27 (compatibilidad entre nombres)
+  var i27ing  = Number(inv27.ingresoInversion||inv27.ingresos_inversiones||inv27.ingresosInversion||0);
+  var i27gasto= Number(inv27.gastoInversion||inv27.gastos_inversion||inv27.gastosInversion||0);
+  var i27res  = Number(inv27.resultadoInversion||inv27.resultado_inversion||inv27.resultadoInversion||(i27ing-i27gasto));
+  var f27ing  = Number(fin27.ingresoFinanciero||fin27.ingresos_financieros||fin27.ingresosFinancieros||0);
+  var f27gasto= Number(fin27.gastoFinanciero||fin27.gastos_financieros||fin27.gastosFinancieros||0);
+  var f27res  = Number(fin27.resultadoFinanciacion||fin27.resultado_financiacion||(f27ing-f27gasto));
+
+  // Indicadores — soporta formato anidado {'2025':{roe:...}} y plano {roe_2025:...}
+  function getInd(yr,k){
+    var obj=ind[yr]||{};
+    if(obj[k]!==undefined) return Number(obj[k])||0;
+    var flat=ind[k+'_'+yr]||ind[k+yr]||ind[k];
+    return Number(flat)||0;
+  }
+  // Calcular indicadores desde ERI/ESF si no vienen de ind
+  function calcInd(yr,hm,pm){
+    var src=yr==='2024'?hm:yr==='2025'?hm:pm;
+    if(!src) return {};
+    return {
+      liquidez: src.pasC>0?src.actC/src.pasC:0,
+      endeudamiento: src.act>0?src.pas/src.act:0,
+      roe: src.pat>0?src.un/src.pat:0,
+      roa: src.act>0?src.un/src.act:0,
+      margenBruto: src.ing>0?src.gb/src.ing:0,
+      margenNeto: src.ing>0?src.un/src.ing:0,
+      margenEbit: src.ing>0?src.ebit/src.ing:0
+    };
+  }
+  var calc24=calcInd('2024',h24,null);
+  var calc25=calcInd('2025',h25,null);
+  var calc26=calcInd('2026',null,p26m);
+  function gi(yr,k,calc){
+    var v=getInd(yr,k); if(v!==0) return v;
+    return calc&&calc[k]!==undefined?calc[k]:0;
+  }
 
   function loadExcelJS(cb){
     if(typeof ExcelJS!=='undefined'){cb();return;}
@@ -8325,50 +8403,68 @@ function downloadProyExcel(){
     });
     ws1.getRow(6).height=18;
 
-    // Filas de ERI — valores directos + fórmulas de variación
-    var eriRows=[
-      {lbl:'Ingresos por Actividades Ordinarias',   bold:false, v:[n(h24.ingresos),n(h25.ingresos),n(p26.ingresos),n(op27.ingresos)]},
-      {lbl:'(-) Costo de Ventas',                   bold:false, v:[n(h24.costo),n(h25.costo),n(p26.costo),n(op27.costoVentas)]},
-      {lbl:'UTILIDAD BRUTA',                        bold:true,  v:[n(h24.utilidadBruta),n(h25.utilidadBruta),n(p26.utilidadBruta),n(op27.utilidadBruta)], bg:C.azulCla},
-      {lbl:'(-) Gastos de Ventas',                  bold:false, v:[0,0,n(p26.gastosVentas)||n(p26.gastosOp),n(op27.gastosVentas)]},
-      {lbl:'(-) Gastos Administrativos',            bold:false, v:[n(h24.gastosOp),n(h25.gastosOp),n(p26.gastosAdmin)||0,n(op27.gastosAdmin)]},
-      {lbl:'★ EBIT (Resultado Operacional)',        bold:true,  v:[n(h24.ebit),n(h25.ebit),n(p26.ebit),n(op27.ebit||mpm27.ebit)], bg:C.verdCla},
-      {lbl:'(+/-) Actividades de Inversión',        bold:false, v:[0,0,0,n(inv27.resultado_inversion)]},
-      {lbl:'(+/-) Actividades de Financiación',     bold:false, v:[0,0,0,n(fin27.resultado_financiacion)]},
-      {lbl:'Utilidad antes de Impuestos',           bold:true,  v:[n(h24.utilidadNeta),n(h25.utilidadNeta),n(p26.utilidadNeta),n(p27.utilidadAntesImpuestos)]},
-      {lbl:'(-) Impuesto a la Renta (25%)',         bold:false, v:[0,0,0,n(p27.impuestoRenta)]},
-      {lbl:'UTILIDAD NETA DEL EJERCICIO',           bold:true,  v:[n(h24.utilidadNeta),n(h25.utilidadNeta),n(p26.utilidadNeta),n(p27.utilidadNeta)], bg:'FFF9C4'},
-    ];
+    // ── ESTADO DE RESULTADOS — con fórmulas Excel ────────────────────
+    // Fila 7=Ingresos, 8=Costo, 9=UtilidadBruta, 10=GastosVentas,
+    // 11=GastosAdmin, 12=EBIT, 13=ActInv, 14=ActFin, 15=UAI, 16=IR, 17=UN
     var eriStart=7;
-    eriRows.forEach(function(r,i){
+    var eriDef=[
+      // [label, bold, bg, v24, v25, v26, v27]
+      ['Ingresos por Actividades Ordinarias', false, null,   h24.ing,   h25.ing,   p26m.ing,   n(op27.ingresos)||n(op27.ing)||0],
+      ['(-) Costo de Ventas y Producción',    false, null,   h24.costo, h25.costo, p26m.costo, n(op27.costoVentas)||n(op27.costo)||0],
+      ['UTILIDAD BRUTA',                      true,  C.azulCla, null,  null,       null,       null], // fórmula
+      ['(-) Gastos de Ventas y Distribución', false, null,   h24.gv,    h25.gv,    p26m.gv,    n(op27.gastosVentas)||0],
+      ['(-) Gastos de Administración',        false, null,   h24.ga,    h25.ga,    p26m.ga,    n(op27.gastosAdmin)||0],
+      ['★ EBIT — Resultado Operacional §16',  true,  C.verdCla, null,  null,       null,       null], // fórmula
+      ['(+/-) Actividades de Inversión §17',  false, null,   0,         0,         0,          i27res],
+      ['(+/-) Actividades de Financiación §18',false,null,   0,         0,         0,          f27res],
+      ['Utilidad antes de Impuesto a la Renta',true, null,   null,      null,       null,       null], // fórmula
+      ['(-) Impuesto a la Renta 25% (NIC 12)',false, null,   h24.ir,    h25.ir,    p26m.ir,    n(p27.impuestoRenta)||0],
+      ['UTILIDAD NETA DEL EJERCICIO',         true,  'FFF9C4',null,     null,       null,       null], // fórmula
+    ];
+    // Filas con fórmula (índice base eriStart): 9=UB, 12=EBIT, 15=UAI, 17=UN
+    var fmlaRows={2:true,5:true,8:true,10:true}; // índices 0-based en eriDef
+    eriDef.forEach(function(r,i){
       var rowN=eriStart+i;
-      var rowObj=ws1.getRow(rowN);
-      rowObj.height=16;
+      var isFmla=fmlaRows[i];
+      ws1.getRow(rowN).height=16;
       var cA=ws1.getCell(rowN,1);
-      cA.value=r.lbl;
-      styleLabel(cA,r.bold,r.bold?0:1,r.bg);
-      r.v.forEach(function(val,ci){
+      cA.value=r[0];
+      styleLabel(cA,r[1],r[1]?0:1,r[2]);
+      borderAll(cA);
+      // Columnas B-E (2024,2025,2026 NIC1,2027 NIIF18)
+      var cols=['B','C','D','E'];
+      var vals=[r[3],r[4],r[5],r[6]];
+      cols.forEach(function(col,ci){
         var c=ws1.getCell(rowN,ci+2);
-        c.value=val;
-        styleNum(c,'#,##0.00',r.bold,r.bg);
+        if(isFmla){
+          // Fórmulas según la fila
+          if(i===2){ // Utilidad Bruta = Ingresos - Costo
+            c.value={formula:col+(eriStart)+'-'+col+(eriStart+1)};
+          } else if(i===5){ // EBIT = UB - GV - GA
+            c.value={formula:col+(eriStart+2)+'-'+col+(eriStart+3)+'-'+col+(eriStart+4)};
+          } else if(i===8){ // UAI = EBIT + ActInv + ActFin
+            c.value={formula:col+(eriStart+5)+'+'+col+(eriStart+6)+'+'+col+(eriStart+7)};
+          } else if(i===10){ // UN = UAI - IR
+            c.value={formula:col+(eriStart+8)+'-'+col+(eriStart+9)};
+          }
+        } else {
+          c.value=vals[ci]||0;
+        }
+        styleNum(c,'#,##0.00',r[1],r[2]);
         borderAll(c);
       });
-      // Columna F: variación % 2026→2027
+      // Columna F: variación % NIC1→NIIF18 con fórmula
       var cF=ws1.getCell(rowN,6);
-      if(r.v[2]!==0){
-        cF.value=(r.v[3]-r.v[2])/Math.abs(r.v[2]);
-        stylePct(cF,r.bold,r.bg);
-        // Color condicional (verde si positivo, rojo si negativo)
-        if(typeof cF.value==='number'){
-          if(cF.value>=0) cF.font={bold:r.bold,size:10,color:{argb:'FF'+C.verdOsc},name:'Calibri'};
-          else cF.font={bold:r.bold,size:10,color:{argb:'FFC62828'},name:'Calibri'};
-        }
-      } else { cF.value='N/A'; }
-      borderAll(cA);
+      cF.value={formula:'IF(D'+rowN+'<>0,(E'+rowN+'-D'+rowN+')/ABS(D'+rowN+'),"")'};
+      cF.numFmt='0.00%';
+      cF.font={bold:r[1],size:10,name:'Calibri'};
+      cF.alignment={horizontal:'right',vertical:'middle'};
+      if(r[2]) cF.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+r[2]}};
+      borderAll(cF);
     });
 
     // Fila separadora
-    var sepRow1=eriStart+eriRows.length;
+    var sepRow1=eriStart+eriDef.length;
     ws1.getRow(sepRow1).height=10;
 
     // ── SITUACIÓN FINANCIERA ─────────────────────────────────────────
@@ -8380,7 +8476,7 @@ function downloadProyExcel(){
     ws1.getRow(esfStart).height=20;
 
     var esfHdr=esfStart+1;
-    ['CONCEPTO','','2025 Real','2026 NIC 1','2027 NIIF 18','VAR. 26→27'].forEach(function(h,i){
+    ['CONCEPTO','2024 Hist.','2025 Real','2026 NIC 1','2027 NIIF 18','VAR. 26→27'].forEach(function(h,i){
       var cell=ws1.getCell(esfHdr,i+1);
       cell.value=h;
       styleHdr(cell,C.grisOsc,C.blanco);
@@ -8388,43 +8484,60 @@ function downloadProyExcel(){
     ws1.getRow(esfHdr).height=18;
 
     var esfRows=[
-      {lbl:'ACTIVO TOTAL',   bold:true,  v:[0,n(h25.activo),  n(p26.activo),  n(p27.activoTotal)],   bg:C.azulCla},
-      {lbl:'  Activo Corriente',bold:false,v:[0,n(h25.activoCte)||0,n(p26.activoCte)||0,n(p27.activoCorriente)||0]},
-      {lbl:'  Activo No Corriente',bold:false,v:[0,n(h25.activoNoCte)||0,n(p26.activoNoCte)||0,n(p27.activoNoCorriente)||0]},
-      {lbl:'PASIVO TOTAL',   bold:true,  v:[0,n(h25.pasivo),  n(p26.pasivo),  n(p27.pasivoTotal)],   bg:C.rojoCla},
-      {lbl:'  Pasivo Corriente',bold:false,v:[0,n(h25.pasivoCte)||0,n(p26.pasivoCte)||0,n(p27.pasivoCorriente)||0]},
-      {lbl:'  Pasivo No Corriente',bold:false,v:[0,n(h25.pasivoNoCte)||0,n(p26.pasivoNoCte)||0,n(p27.pasivoNoCorriente)||0]},
-      {lbl:'PATRIMONIO NETO',bold:true,  v:[0,n(h25.patrimonio),n(p26.patrimonio),n(p27.patrimonioTotal)],bg:C.verdCla},
+      {lbl:'ACTIVO TOTAL',       bold:true,  bg:C.azulCla, v24:h24.act,  v25:h25.act,  v26:p26m.act,  v27:n(p27.activoTotal)||0,  fmla:false},
+      {lbl:'  Activo Corriente', bold:false, bg:null,       v24:h24.actC, v25:h25.actC, v26:p26m.actC, v27:n(p27.activoCorriente)||0},
+      {lbl:'  Activo No Corriente',bold:false,bg:null,      v24:h24.actNC,v25:h25.actNC,v26:p26m.actNC,v27:n(p27.activoNoCorriente)||0},
+      {lbl:'PASIVO TOTAL',       bold:true,  bg:C.rojoCla, v24:h24.pas,  v25:h25.pas,  v26:p26m.pas,  v27:n(p27.pasivoTotal)||0,  fmla:false},
+      {lbl:'  Pasivo Corriente', bold:false, bg:null,       v24:h24.pasC, v25:h25.pasC, v26:p26m.pasC, v27:n(p27.pasivoCorriente)||0},
+      {lbl:'  Pasivo No Corriente',bold:false,bg:null,      v24:h24.pasNC,v25:h25.pasNC,v26:p26m.pasNC,v27:n(p27.pasivoNoCorriente)||0},
+      {lbl:'PATRIMONIO NETO',    bold:true,  bg:C.verdCla, v24:null,     v25:null,     v26:null,      v27:null, fmlaP:true},
     ];
+    // Calcular filas de inicio del ESF para referencias de fórmulas
+    var esfDataStart=esfHdr+1;
     esfRows.forEach(function(r,i){
-      var rowN=esfHdr+1+i;
+      var rowN=esfDataStart+i;
       ws1.getRow(rowN).height=16;
       var cA=ws1.getCell(rowN,1);
       cA.value=r.lbl;
       styleLabel(cA,r.bold,0,r.bg);
-      // col B vacía
-      r.v.forEach(function(val,ci){
-        if(ci===0) return; // skip 2024 col (no data en ESF)
-        var c=ws1.getCell(rowN,ci+2);
-        c.value=val;
+      borderAll(cA);
+      ws1.getCell(rowN,2).value='';
+      var cols=['C','D','E'];
+      var vals=[r.v25,r.v26,r.v27];
+      cols.forEach(function(col,ci){
+        var c=ws1.getCell(rowN,ci+3);
+        // Patrimonio = Activo - Pasivo (fórmula)
+        if(r.fmlaP){
+          c.value={formula:col+(esfDataStart)+'-'+col+(esfDataStart+3)};
+        } else {
+          c.value=vals[ci]||0;
+        }
         styleNum(c,'#,##0.00',r.bold,r.bg);
         borderAll(c);
       });
-      ws1.getCell(rowN,2).value='';
-      var cF=ws1.getCell(rowN,6);
-      if(r.v[2]!==0){
-        cF.value=(r.v[3]-r.v[2])/Math.abs(r.v[2]);
-        stylePct(cF,r.bold,r.bg);
-        if(typeof cF.value==='number'){
-          if(cF.value>=0) cF.font={bold:r.bold,size:10,color:{argb:'FF'+C.verdOsc},name:'Calibri'};
-          else cF.font={bold:r.bold,size:10,color:{argb:'FFC62828'},name:'Calibri'};
-        }
+      // 2024 en col B
+      var cB=ws1.getCell(rowN,2);
+      if(r.fmlaP){
+        cB.value={formula:'B'+(esfDataStart)+'-B'+(esfDataStart+3)};
+      } else {
+        cB.value=r.v24||0;
       }
-      borderAll(cA);
+      styleNum(cB,'#,##0.00',r.bold,r.bg);
+      borderAll(cB);
+      var cF=ws1.getCell(rowN,6);
+      if(!r.fmlaP){
+        cF.value={formula:'IF(D'+rowN+'<>0,(E'+rowN+'-D'+rowN+')/ABS(D'+rowN+'),"")'};
+      } else {
+        cF.value={formula:'IF(D'+rowN+'<>0,(E'+rowN+'-D'+rowN+')/ABS(D'+rowN+'),"")'};
+      }
+      cF.numFmt='0.00%';
+      cF.font={size:10,name:'Calibri'};
+      cF.alignment={horizontal:'right',vertical:'middle'};
+      if(r.bg) cF.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+r.bg}};
+      borderAll(cF);
     });
-
     // Footer hoja 1
-    var footRow=esfHdr+1+esfRows.length+1;
+    var footRow=esfDataStart+esfRows.length+1;
     ws1.mergeCells('A'+footRow+':F'+footRow);
     var fCell=ws1.getCell('A'+footRow);
     fCell.value='Generado por DINAMIT © | Fuente: Supercias Ecuador + Proyecciones IA | Normas: NIC 1 / NIIF 18';
@@ -8457,61 +8570,82 @@ function downloadProyExcel(){
     });
     ws2.getRow(3).height=18;
 
-    var niif18Rows=[
-      {sec:'I. ACTIVIDADES DE OPERACIÓN', isHeader:true, bg:C.azulMed, fg:C.blanco},
-      {lbl:'Ingresos por Actividades Ordinarias',  val:n(op27.ingresos),         nota:''},
-      {lbl:'(-) Costo de Ventas',                  val:n(op27.costoVentas),       nota:''},
-      {lbl:'Utilidad Bruta',                       val:n(op27.utilidadBruta),     nota:'', bold:true, bg:C.azulCla},
-      {lbl:'(-) Gastos de Ventas y Distribución',  val:n(op27.gastosVentas),      nota:''},
-      {lbl:'(-) Gastos de Administración',         val:n(op27.gastosAdmin),       nota:''},
-      {lbl:'Otros Ingresos / (Gastos) Operativos', val:n(op27.otrosIngresos)||0,  nota:''},
-      {lbl:'★ EBIT — Resultado de Operación (§16 NIIF 18)', val:n(op27.ebit||mpm27.ebit), nota:'Subtotal OBLIGATORIO', bold:true, bg:C.verdCla},
+    // Usamos variables normalizadas: i27ing, i27gasto, i27res, f27ing, f27gasto, f27res
+    var op27ing  = n(op27.ingresos)||n(op27.ing)||0;
+    var op27costo= n(op27.costoVentas)||n(op27.costo)||0;
+    var op27ub   = n(op27.utilidadBruta)||n(op27.gb)||(op27ing-op27costo);
+    var op27gv   = n(op27.gastosVentas)||0;
+    var op27ga   = n(op27.gastosAdmin)||0;
+    var op27otros= n(op27.otrosIngresos)||0;
+    var op27ebit = n(op27.ebit)||n(mpm27.ebit)||(op27ub-op27gv-op27ga+op27otros);
+    var p27uai   = n(p27.utilidadAntesImpuestos)||n(p27.utilidadAntesIR)||(op27ebit+i27res+f27res);
+    var p27ir    = n(p27.impuestoRenta)||(p27uai*0.25);
+    var p27un    = n(p27.utilidadNeta)||(p27uai-p27ir);
+    var ebitda27 = n(mpm27.ebitda)||(op27ebit+n(op27.depreciacion)||0);
+    var mb27pct  = op27ing>0?op27ub/op27ing:gi('2027','margenBruto',null);
+    var me27pct  = op27ing>0?op27ebit/op27ing:gi('2027','margenEbit',null)||pct(mpm27.margenOperacional);
+    var mn27pct  = op27ing>0?p27un/op27ing:gi('2027','margenNeto',null);
+
+    // Registrar filas para referencias de fórmulas
+    var n2rows={};  // nombre → numero de fila
+    var r2=4;
+    function addN2Row(key,nr){n2rows[key]=nr;}
+
+    var niif18Def=[
+      {sec:'I. ACTIVIDADES DE OPERACIÓN (§16 NIIF 18)', bg:C.azulMed, fg:C.blanco},
+      {lbl:'Ingresos por Actividades Ordinarias',  val:op27ing,  nota:'', key:'ing'},
+      {lbl:'(-) Costo de Ventas y Producción',     val:op27costo,nota:'', key:'costo'},
+      {lbl:'UTILIDAD BRUTA',      fmla:true, fmlaStr:function(){return 'B'+n2rows.ing+'-B'+n2rows.costo;}, nota:'', bold:true, bg:C.azulCla, key:'ub'},
+      {lbl:'(-) Gastos de Ventas y Distribución',  val:op27gv,   nota:'', key:'gv'},
+      {lbl:'(-) Gastos de Administración',         val:op27ga,   nota:'', key:'ga'},
+      {lbl:'Otros Ingresos/(Gastos) Operativos',   val:op27otros,nota:'', key:'otros'},
+      {lbl:'★ EBIT — Resultado de Operación',      fmla:true, fmlaStr:function(){return 'B'+n2rows.ub+'-B'+n2rows.gv+'-B'+n2rows.ga+'+B'+n2rows.otros;}, nota:'Subtotal OBLIGATORIO §16', bold:true, bg:C.verdCla, key:'ebit'},
       {sep:true},
-      {sec:'II. ACTIVIDADES DE INVERSIÓN', isHeader:true, bg:C.azulMed, fg:C.blanco},
-      {lbl:'Ingresos por Inversiones',             val:n(inv27.ingresoInversion),  nota:''},
-      {lbl:'(-) Gastos de Inversión',              val:n(inv27.gastoInversion),    nota:''},
-      {lbl:'Resultado de Inversión',               val:n(inv27.resultado_inversion), nota:'§17', bold:true, bg:C.azulCla},
+      {sec:'II. ACTIVIDADES DE INVERSIÓN (§17 NIIF 18)', bg:C.azulMed, fg:C.blanco},
+      {lbl:'Ingresos por Inversiones',    val:i27ing,  nota:'', key:'i27ing'},
+      {lbl:'(-) Gastos de Inversión',     val:i27gasto,nota:'', key:'i27gasto'},
+      {lbl:'RESULTADO DE INVERSIÓN',      fmla:true, fmlaStr:function(){return 'B'+n2rows.i27ing+'-B'+n2rows.i27gasto;}, nota:'§17', bold:true, bg:C.azulCla, key:'i27res'},
       {sep:true},
-      {sec:'III. ACTIVIDADES DE FINANCIACIÓN', isHeader:true, bg:C.azulMed, fg:C.blanco},
-      {lbl:'Ingresos Financieros',                 val:n(fin27.ingresosFinancieros), nota:''},
-      {lbl:'(-) Gastos Financieros',               val:n(fin27.gastosFinancieros),   nota:''},
-      {lbl:'Resultado de Financiación',            val:n(fin27.resultado_financiacion), nota:'§18', bold:true, bg:C.azulCla},
+      {sec:'III. ACTIVIDADES DE FINANCIACIÓN (§18 NIIF 18)', bg:C.azulMed, fg:C.blanco},
+      {lbl:'Ingresos Financieros',        val:f27ing,  nota:'', key:'f27ing'},
+      {lbl:'(-) Gastos Financieros',      val:f27gasto,nota:'', key:'f27gasto'},
+      {lbl:'RESULTADO DE FINANCIACIÓN',   fmla:true, fmlaStr:function(){return 'B'+n2rows.f27ing+'-B'+n2rows.f27gasto;}, nota:'§18', bold:true, bg:C.azulCla, key:'f27res'},
       {sep:true},
-      {lbl:'Utilidad antes de Impuesto a la Renta', val:n(p27.utilidadAntesImpuestos), nota:'', bold:true},
-      {lbl:'(-) Impuesto a la Renta Corriente (25%)',val:n(p27.impuestoRenta),          nota:'NIC 12'},
-      {lbl:'UTILIDAD NETA DEL EJERCICIO',           val:n(p27.utilidadNeta),            nota:'', bold:true, bg:'FFF9C4'},
+      {lbl:'Utilidad antes de Impuesto a la Renta', fmla:true, fmlaStr:function(){return 'B'+n2rows.ebit+'+B'+n2rows.i27res+'+B'+n2rows.f27res;}, nota:'', bold:true, key:'uai'},
+      {lbl:'(-) Impuesto a la Renta 25% (NIC 12)', fmla:true, fmlaStr:function(){return 'B'+n2rows.uai+'*0.25';}, nota:'NIC 12', key:'ir'},
+      {lbl:'UTILIDAD NETA DEL EJERCICIO', fmla:true, fmlaStr:function(){return 'B'+n2rows.uai+'-B'+n2rows.ir;}, nota:'', bold:true, bg:'FFF9C4', key:'un'},
       {sep:true},
-      {sec:'MPM — MEDIDAS DE RENDIMIENTO ALTERNATIVAS (NIIF 18 §48-71)', isHeader:true, bg:C.grisOsc, fg:C.blanco},
-      {lbl:'EBIT',                                 val:n(mpm27.ebit),              nota:'§50 NIIF 18'},
-      {lbl:'EBITDA',                               val:n(mpm27.ebitda),            nota:'§50 NIIF 18'},
-      {lbl:'Margen EBIT %',                        val:pct(mpm27.margenOperacional), nota:'EBIT/Ingresos', isPct:true},
-      {lbl:'Margen Bruto %',                       val:pct(ind['2027']?.margenBruto), nota:'Util.Bruta/Ingresos', isPct:true},
-      {lbl:'Margen Neto %',                        val:pct(ind['2027']?.margenNeto),  nota:'Util.Neta/Ingresos', isPct:true},
+      {sec:'MPM — MEDIDAS DE RENDIMIENTO ALTERNATIVAS (NIIF 18 §48-71)', bg:C.grisOsc, fg:C.blanco},
+      {lbl:'EBIT',           fmla:true, fmlaStr:function(){return 'B'+n2rows.ebit;}, nota:'§50 NIIF 18', key:'mpm_ebit'},
+      {lbl:'EBITDA',         val:ebitda27,  nota:'§50 NIIF 18 (EBIT+Depreciación)', key:'mpm_ebitda'},
+      {lbl:'Margen Bruto %', fmla:true, fmlaStr:function(){return 'IF(B'+n2rows.ing+'>0,B'+n2rows.ub+'/B'+n2rows.ing+',0)';}, nota:'UB/Ingresos', isPct:true, key:'mb_pct'},
+      {lbl:'Margen EBIT %',  fmla:true, fmlaStr:function(){return 'IF(B'+n2rows.ing+'>0,B'+n2rows.ebit+'/B'+n2rows.ing+',0)';}, nota:'EBIT/Ingresos', isPct:true, key:'me_pct'},
+      {lbl:'Margen Neto %',  fmla:true, fmlaStr:function(){return 'IF(B'+n2rows.ing+'>0,B'+n2rows.un+'/B'+n2rows.ing+',0)';}, nota:'UN/Ingresos', isPct:true, key:'mn_pct'},
     ];
 
-    var r2=4;
-    niif18Rows.forEach(function(r){
+    niif18Def.forEach(function(r){
       if(r.sep){ws2.getRow(r2).height=6; r2++; return;}
-      if(r.isHeader){
+      if(r.sec){
         ws2.mergeCells('A'+r2+':C'+r2);
         var hc=ws2.getCell('A'+r2);
         hc.value=r.sec;
         styleTit(hc,r.bg,r.fg,10,true);
         ws2.getRow(r2).height=18; r2++; return;
       }
+      if(r.key) addN2Row(r.key,r2);
       ws2.getRow(r2).height=16;
       var cA=ws2.getCell(r2,1);
       cA.value=r.lbl;
       styleLabel(cA,r.bold,r.bold?0:1,r.bg);
       borderAll(cA);
       var cB=ws2.getCell(r2,2);
-      if(r.isPct){
-        cB.value=r.val;
-        stylePct(cB,r.bold,r.bg);
+      if(r.fmla){
+        cB.value={formula:r.fmlaStr()};
       } else {
-        cB.value=r.val;
-        styleNum(cB,'#,##0.00',r.bold,r.bg);
+        cB.value=r.val||0;
       }
+      if(r.isPct) stylePct(cB,r.bold,r.bg);
+      else styleNum(cB,'#,##0.00',r.bold,r.bg);
       borderAll(cB);
       var cC=ws2.getCell(r2,3);
       cC.value=r.nota||'';
@@ -8533,16 +8667,13 @@ function downloadProyExcel(){
     styleTit(t3h,C.naranja,C.blanco,12,true);
     ws3.getRow(1).height=28;
 
-    ['INDICADOR','2025 Real','2026 NIC 1','2027 NIIF 18','TENDENCIA'].forEach(function(h,i){
+    ws3.columns=[{width:38},{width:16},{width:16},{width:16},{width:16},{width:14}];
+    ['INDICADOR','2024 Real','2025 Real','2026 NIC 1','2027 NIIF 18','TENDENCIA'].forEach(function(h,i){
       var c=ws3.getCell(2,i+1);
       c.value=h;
       styleHdr(c,C.grisOsc,C.blanco);
     });
     ws3.getRow(2).height=18;
-
-    var i25=ind['2025']||{};
-    var i26=ind['2026']||{};
-    var i27=ind['2027']||{};
 
     function tend(v25,v27,reverse){
       var d=v27-v25;
@@ -8550,25 +8681,54 @@ function downloadProyExcel(){
       return ((!reverse&&d>0)||(reverse&&d<0)) ? '▲ Mejora' : '▼ Alerta';
     }
 
+    // Calcular indicadores desde los datos reales (histórico + proyecciones)
+    var liq25 = gi('2025','liquidez',calc25)||gi('2025','liquidezCorriente',calc25)||(h25.actC>0&&h25.pasC>0?h25.actC/h25.pasC:0);
+    var liq26 = gi('2026','liquidez',calc26)||gi('2026','liquidezCorriente',calc26)||(p26m.actC>0&&p26m.pasC>0?p26m.actC/p26m.pasC:0);
+    var liq27 = gi('2027','liquidez',null)||gi('2027','liquidezCorriente',null)||(n(p27.activoCorriente)>0&&n(p27.pasivoCorriente)>0?n(p27.activoCorriente)/n(p27.pasivoCorriente):0);
+    var ct25  = h25.actC-h25.pasC;
+    var ct26  = p26m.actC-p26m.pasC;
+    var ct27  = (n(p27.activoCorriente)||0)-(n(p27.pasivoCorriente)||0);
+    var end25 = gi('2025','endeudamiento',calc25)||(h25.act>0?h25.pas/h25.act:0);
+    var end26 = gi('2026','endeudamiento',calc26)||(p26m.act>0?p26m.pas/p26m.act:0);
+    var end27 = gi('2027','endeudamiento',null)||(n(p27.activoTotal)>0?n(p27.pasivoTotal)/n(p27.activoTotal):0);
+    var dp25  = h25.pat>0?h25.pas/h25.pat:0;
+    var dp26  = p26m.pat>0?p26m.pas/p26m.pat:0;
+    var dp27  = n(p27.patrimonioTotal)>0?n(p27.pasivoTotal)/n(p27.patrimonioTotal):0;
+    var roe25 = gi('2025','roe',calc25)||(h25.pat>0?h25.un/h25.pat:0);
+    var roe26 = gi('2026','roe',calc26)||(p26m.pat>0?p26m.un/p26m.pat:0);
+    var roe27 = gi('2027','roe',null)||(n(p27.patrimonioTotal)>0?p27un/n(p27.patrimonioTotal):0);
+    var roa25 = gi('2025','roa',calc25)||(h25.act>0?h25.un/h25.act:0);
+    var roa26 = gi('2026','roa',calc26)||(p26m.act>0?p26m.un/p26m.act:0);
+    var roa27 = gi('2027','roa',null)||(n(p27.activoTotal)>0?p27un/n(p27.activoTotal):0);
+    var mb25  = gi('2025','margenBruto',calc25)||(h25.ing>0?h25.gb/h25.ing:0);
+    var mb26  = gi('2026','margenBruto',calc26)||(p26m.ing>0?p26m.gb/p26m.ing:0);
+    var mb27  = me27pct||mb27pct;
+    var me25  = gi('2025','margenEbit',calc25)||gi('2025','margenOperacional',calc25)||(h25.ing>0?h25.ebit/h25.ing:0);
+    var me26  = gi('2026','margenEbit',calc26)||gi('2026','margenOperacional',calc26)||(p26m.ing>0?p26m.ebit/p26m.ing:0);
+    var me27  = me27pct||(op27ing>0?op27ebit/op27ing:0);
+    var mn25  = gi('2025','margenNeto',calc25)||(h25.ing>0?h25.un/h25.ing:0);
+    var mn26  = gi('2026','margenNeto',calc26)||(p26m.ing>0?p26m.un/p26m.ing:0);
+    var mn27  = mn27pct||(op27ing>0?p27un/op27ing:0);
+
     var indRows=[
       {sec:'LIQUIDEZ Y SOLVENCIA', isHeader:true},
-      {lbl:'Liquidez Corriente (veces)',   v25:n(i25.liquidez),   v26:n(i26.liquidez),   v27:n(i27.liquidez),   fmt:'#,##0.00', note:'Recomendado ≥ 1.0'},
-      {lbl:'Capital de Trabajo (USD)',     v25:n(i25.capitalTrabajo)||0, v26:n(i26.capitalTrabajo)||0, v27:n(i27.capitalTrabajo)||0, fmt:'#,##0', note:''},
+      {lbl:'Liquidez Corriente (veces)',    v24:h24.actC>0&&h24.pasC>0?h24.actC/h24.pasC:0, v25:liq25, v26:liq26, v27:liq27, fmt:'#,##0.00', note:'Recomendado ≥ 1.0'},
+      {lbl:'Capital de Trabajo (USD)',      v24:h24.actC-h24.pasC, v25:ct25, v26:ct26, v27:ct27, fmt:'#,##0', note:'Activo Cte - Pasivo Cte'},
       {sec:'ENDEUDAMIENTO', isHeader:true},
-      {lbl:'Razón de Endeudamiento',       v25:pct(i25.endeudamiento), v26:pct(i26.endeudamiento), v27:pct(i27.endeudamiento), isPct:true, rev:true, note:'Recomendado < 60%'},
-      {lbl:'Deuda / Patrimonio',           v25:n(i25.deudaPatr)||0, v26:n(i26.deudaPatr)||0, v27:n(i27.deudaPatr)||0, fmt:'#,##0.00', rev:true, note:''},
+      {lbl:'Razón de Endeudamiento',        v24:h24.act>0?h24.pas/h24.act:0, v25:end25, v26:end26, v27:end27, isPct:true, rev:true, note:'Pasivo/Activo — Recomendado < 60%'},
+      {lbl:'Deuda / Patrimonio (veces)',    v24:h24.pat>0?h24.pas/h24.pat:0, v25:dp25, v26:dp26, v27:dp27, fmt:'#,##0.00', rev:true, note:''},
       {sec:'RENTABILIDAD', isHeader:true},
-      {lbl:'ROE — Rentabilidad Patrimonio', v25:pct(i25.roe),  v26:pct(i26.roe),  v27:pct(i27.roe),  isPct:true, note:''},
-      {lbl:'ROA — Rentabilidad Activos',    v25:pct(i25.roa)||0, v26:pct(i26.roa)||0, v27:pct(i27.roa)||0, isPct:true, note:''},
-      {lbl:'Margen Bruto %',               v25:pct(i25.margenBruto),  v26:pct(i26.margenBruto),  v27:pct(i27.margenBruto),  isPct:true, note:''},
-      {lbl:'Margen EBIT %',                v25:pct(i25.margenEbit)||pct(i25.margenOperacional)||0, v26:pct(i26.margenEbit)||pct(i26.margenOperacional)||0, v27:pct(i27.margenEbit)||pct(i27.margenOperacional)||0, isPct:true, note:'§50 NIIF 18'},
-      {lbl:'Margen Neto %',                v25:pct(i25.margenNeto),   v26:pct(i26.margenNeto),   v27:pct(i27.margenNeto),   isPct:true, note:''},
+      {lbl:'ROE — Rentabilidad Patrimonio', v24:h24.pat>0?h24.un/h24.pat:0, v25:roe25, v26:roe26, v27:roe27, isPct:true, note:'UN/Patrimonio'},
+      {lbl:'ROA — Rentabilidad Activos',    v24:h24.act>0?h24.un/h24.act:0, v25:roa25, v26:roa26, v27:roa27, isPct:true, note:'UN/Activo'},
+      {lbl:'Margen Bruto %',               v24:h24.ing>0?h24.gb/h24.ing:0, v25:mb25, v26:mb26, v27:mb27pct, isPct:true, note:'Util.Bruta/Ingresos'},
+      {lbl:'Margen EBIT % (§50 NIIF 18)',  v24:h24.ing>0?h24.ebit/h24.ing:0, v25:me25, v26:me26, v27:me27, isPct:true, note:'EBIT/Ingresos'},
+      {lbl:'Margen Neto %',                v24:h24.ing>0?h24.un/h24.ing:0, v25:mn25, v26:mn26, v27:mn27, isPct:true, note:'UN/Ingresos'},
     ];
 
     var r3=3;
     indRows.forEach(function(r){
       if(r.isHeader){
-        ws3.mergeCells('A'+r3+':E'+r3);
+        ws3.mergeCells('A'+r3+':F'+r3);
         var hc=ws3.getCell('A'+r3);
         hc.value=r.sec;
         styleTit(hc,C.grisOsc,C.blanco,10,true);
@@ -8576,23 +8736,35 @@ function downloadProyExcel(){
       }
       ws3.getRow(r3).height=16;
       var cA=ws3.getCell(r3,1);
-      cA.value=r.lbl+(r.note?' ['+r.note+']':'');
+      cA.value=r.lbl+(r.note?' — '+r.note:'');
       styleLabel(cA,false,1);
       borderAll(cA);
-      [r.v25,r.v26,r.v27].forEach(function(v,ci){
+      // cols: B=2024, C=2025, D=2026, E=2027
+      [r.v24||0,r.v25||0,r.v26||0,r.v27||0].forEach(function(v,ci){
         var c=ws3.getCell(r3,ci+2);
-        c.value=v;
+        c.value=v||0;
         if(r.isPct) stylePct(c,false);
         else styleNum(c,r.fmt||'#,##0.00',false);
         borderAll(c);
       });
-      var cE=ws3.getCell(r3,5);
+      // Col F: Tendencia 2024→2027 con fórmula Excel
+      var cF=ws3.getCell(r3,6);
+      var rowRef=r3;
+      if(r.isPct){
+        // Tendencia pct: IF(E>B, "▲ Mejora", IF(E<B, "▼ Alerta", "→ Estable"))
+        var mejoraCond=r.rev?'E'+rowRef+'<B'+rowRef:'E'+rowRef+'>B'+rowRef;
+        var alertaCond=r.rev?'E'+rowRef+'>B'+rowRef:'E'+rowRef+'<B'+rowRef;
+        cF.value={formula:'IF('+mejoraCond+',"▲ Mejora",IF('+alertaCond+',"▼ Alerta","→ Estable"))'};
+      } else {
+        var mejoraCond2=r.rev?'E'+rowRef+'<B'+rowRef:'E'+rowRef+'>B'+rowRef;
+        var alertaCond2=r.rev?'E'+rowRef+'>B'+rowRef:'E'+rowRef+'<B'+rowRef;
+        cF.value={formula:'IF('+mejoraCond2+',"▲ Mejora",IF('+alertaCond2+',"▼ Alerta","→ Estable"))'};
+      }
       var t=tend(r.v25,r.v27,r.rev);
-      cE.value=t;
-      cE.font={bold:true,size:10,name:'Calibri',
+      cF.font={bold:true,size:10,name:'Calibri',
         color:{argb:t.includes('Mejora')?'FF'+C.verdOsc:t.includes('Alerta')?'FFC62828':'FF'+C.grisMed}};
-      cE.alignment={horizontal:'center',vertical:'middle'};
-      borderAll(cE);
+      cF.alignment={horizontal:'center',vertical:'middle'};
+      borderAll(cF);
       r3++;
     });
 

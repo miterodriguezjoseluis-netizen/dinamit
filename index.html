@@ -758,6 +758,29 @@ body.theme-light .dsh-sc-item.n .dsh-sc-val{color:#1e293b}
   });
   console.log('[DINAMIT] Firebase inicializado OK');
 </script>
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-16ERB2Q5FJ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-16ERB2Q5FJ');
+
+  // Evento: consulta realizada
+  window.trackConsulta = function(tipo, termino) {
+    gtag('event', 'consulta_realizada', {
+      'tipo_busqueda': tipo,
+      'termino': termino
+    });
+  };
+
+  // Evento: clic en plan de pago
+  window.trackPlan = function(plan) {
+    gtag('event', 'click_plan_pago', {
+      'plan_nombre': plan
+    });
+  };
+</script>
 </head>
 <body>
 

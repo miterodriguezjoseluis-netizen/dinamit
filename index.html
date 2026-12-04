@@ -5202,7 +5202,9 @@ function _getGeo(cb){
 }
 
 function _registrarAnalytica(rucN, row){
-  if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length) return;
+  // Inicializar Firebase si no está listo (usuarios normales que nunca abrieron el admin)
+  if(typeof firebase==='undefined'){ initFirebase(); setTimeout(function(){ _registrarAnalytica(rucN,row); },2000); return; }
+  if(!firebase.apps||!firebase.apps.length){ initFirebase(); setTimeout(function(){ _registrarAnalytica(rucN,row); },1500); return; }
   var nm=(row&&row[F.nm])||'';
   var ciiu=(row&&row[F.ci])||'';
   var exp=(row&&row[F.ex])||'';

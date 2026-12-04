@@ -4941,12 +4941,15 @@ function doSearch(){
   if(!row){
     document.getElementById('result').innerHTML=`<div class="no-res"><h3>No encontrado</h3><p>No se encontró "<strong>${q}</strong>" en el año ${year}.<br>Pruebe con el otro año, verifique el RUC o cambie el tipo de búsqueda.</p></div>`;
     document.getElementById('sec-panel').style.display='none';
+    if(typeof gtag!=='undefined') gtag('event','consulta_no_encontrada',{'termino':q,'tipo_busqueda':sType,'año':year});
   }else{
     if(!_canSearch('ind')){
+      if(typeof gtag!=='undefined') gtag('event','paywall_activado',{'termino':q,'tipo_busqueda':sType,'plan':'individual'});
       openPayModal('individual');
       return;
     }
     _freeInd++;
+    if(typeof gtag!=='undefined') gtag('event','consulta_realizada',{'termino':q,'tipo_busqueda':sType,'año':year,'empresa':row[F.nm]||q,'sector':row[F.ci]||''});
     renderResult(row);
   }
 }
@@ -5260,6 +5263,7 @@ function openInformeModal(){ openPayModal('ppq'); }
 
 function openPayModal(reason){
   // reason: 'individual' | 'comparativo' | 'ppq'
+  if(typeof gtag!=='undefined') gtag('event','click_plan_pago',{'plan_nombre':reason});
   var title = reason==='comparativo'
     ? '📊 Consulta Comparativa'
     : '📄 Consulta Individual Adicional';

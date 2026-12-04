@@ -8205,8 +8205,9 @@ function downloadProyExcel(){
   var rucN=row?String(row[1]||row[F.ru]||''):'';
   var d=_proyData;
   var fecha=new Date().toLocaleDateString('es-EC');
+  var N=function(v){return Number(v)||0;};
 
-  // ── Leer estructura real del JSON de _proyData ───────────────────
+  // ── Mapear datos ─────────────────────────────────────────────────
   var H=d.historico||{};
   var h24=H['2024']||{}; var h25=H['2025']||{};
   var p26=d.proyNIC1_2026||{};
@@ -8217,358 +8218,647 @@ function downloadProyExcel(){
   var mpm27=p27.mpm||{};
   var ind=d.indicadores||{};
 
-  var N=function(v){return Number(v)||0;};
-  var M=function(a,b){return b&&N(b)!==0?N(a)/N(b):0;};
-
-  // ── Mapear histórico 2024 (clave amigable = lo que guarda buildLocalProyeccion/IA) ──
-  var h24m={
-    ing:  N(h24.ingresos||h24.c401||h24.ing),
-    costo:N(h24.costo||h24.costoVentas||h24.c501),
-    gb:   N(h24.utilidadBruta||h24.gb),
-    gop:  N(h24.gastosOp||h24.gastosOperativos||h24.c502),
-    ebit: N(h24.ebit||h24.c600),
-    ir:   N(h24.impuestoRenta||h24.ir),
-    un:   N(h24.utilidadNeta||h24.c607||h24.un),
-    dep:  N(h24.depreciacion||h24.dep),
-    act:  N(h24.activo||h24.activoTotal||h24.c1||h24.act),
-    pas:  N(h24.pasivo||h24.pasivoTotal||h24.c2||h24.pas),
-    pat:  N(h24.patrimonio||h24.patrimonioTotal||h24.c3||h24.pat),
-    actC: N(h24.activoCorriente||h24.actC),
-    pasC: N(h24.pasivoCorriente||h24.pasC)
-  };
-  h24m.gb  = h24m.gb  || (h24m.ing-h24m.costo);
-  h24m.pat = h24m.pat || (h24m.act-h24m.pas);
-  h24m.ebitda = N(h24.ebitda)||(h24m.ebit+h24m.dep);
-
-  // ── Mapear histórico 2025 ────────────────────────────────────────
-  var h25m={
-    ing:  N(h25.ingresos||h25.c401||h25.ing),
-    costo:N(h25.costo||h25.costoVentas||h25.c501),
-    gb:   N(h25.utilidadBruta||h25.gb),
-    gop:  N(h25.gastosOp||h25.gastosOperativos||h25.c502),
-    ebit: N(h25.ebit||h25.c600),
-    ir:   N(h25.impuestoRenta||h25.ir),
-    un:   N(h25.utilidadNeta||h25.c607||h25.un),
-    dep:  N(h25.depreciacion||h25.dep),
-    act:  N(h25.activo||h25.activoTotal||h25.c1||h25.act),
-    pas:  N(h25.pasivo||h25.pasivoTotal||h25.c2||h25.pas),
-    pat:  N(h25.patrimonio||h25.patrimonioTotal||h25.c3||h25.pat),
-    actC: N(h25.activoCorriente||h25.c101||h25.actC),
-    pasC: N(h25.pasivoCorriente||h25.c201||h25.pasC)
-  };
-  h25m.gb  = h25m.gb  || (h25m.ing-h25m.costo);
-  h25m.pat = h25m.pat || (h25m.act-h25m.pas);
-  h25m.ebitda = N(h25.ebitda)||(h25m.ebit+h25m.dep);
-
-  // ── Mapear proyección 2026 (NIC 1) ──────────────────────────────
-  var p26m={
-    ing:  N(p26.ingresos||p26.c401||p26.ing),
-    costo:N(p26.costo||p26.costoVentas||p26.c501),
-    gb:   N(p26.utilidadBruta||p26.gb),
-    gop:  N(p26.gastosOp||p26.gastosOperativos||p26.c502),
-    ebit: N(p26.ebit||p26.c600),
-    ir:   N(p26.impuestoRenta||p26.ir)||(N(p26.ebit||0)*0.25),
-    un:   N(p26.utilidadNeta||p26.c607||p26.un),
-    dep:  N(p26.depreciacion||p26.dep),
-    act:  N(p26.activo||p26.activoTotal||p26.c1||p26.act),
-    pas:  N(p26.pasivo||p26.pasivoTotal||p26.c2||p26.pas),
-    pat:  N(p26.patrimonio||p26.patrimonioTotal||p26.c3||p26.pat),
-    actC: N(p26.activoCorriente||p26.c101||p26.actC),
-    pasC: N(p26.pasivoCorriente||p26.c201||p26.pasC)
-  };
-  p26m.gb  = p26m.gb  || (p26m.ing-p26m.costo);
-  p26m.pat = p26m.pat || (p26m.act-p26m.pas);
-  p26m.ebitda = N(p26.ebitda)||(p26m.ebit+p26m.dep);
-
-  // ── Mapear proyección 2027 (NIIF 18) ────────────────────────────
-  var p27ing  = N(op27.ingresos||op27.ing);
-  var p27costo= N(op27.costoVentas||op27.costo);
-  var p27ub   = N(op27.utilidadBruta||op27.gb)||(p27ing-p27costo);
-  var p27gv   = N(op27.gastosVentas)||0;
-  var p27ga   = N(op27.gastosAdmin)||0;
-  var p27gop  = p27gv+p27ga || N(op27.gastosOp)||0;
-  var p27ebit = N(op27.ebit||mpm27.ebit)||(p27ub-p27gop);
-  var i27res  = N(inv27.resultado_inversion||inv27.resultadoInversion||(N(inv27.ingresoInversion||0)-N(inv27.gastoInversion||0)));
-  var f27res  = N(fin27.resultado_financiacion||fin27.resultadoFinanciacion||(N(fin27.ingresosFinancieros||0)-N(fin27.gastosFinancieros||0)));
-  var p27uai  = N(p27.utilidadAntesImpuestos||p27.utilidadAntesIR)||(p27ebit+i27res+f27res);
-  var p27ir   = N(p27.impuestoRenta)||(p27uai*0.25);
-  var p27un   = N(p27.utilidadNeta)||(p27uai-p27ir);
-  var p27ebitda=N(mpm27.ebitda)||(p27ebit+N(op27.depreciacion||0));
-  var p27act  = N(p27.activoTotal||p27.activo);
-  var p27pas  = N(p27.pasivoTotal||p27.pasivo);
-  var p27pat  = N(p27.patrimonioTotal||p27.patrimonio)||(p27act-p27pas);
-  var p27actC = N(p27.activoCorriente||0);
-  var p27pasC = N(p27.pasivoCorriente||0);
-
-  // ── Indicadores calculados ───────────────────────────────────────
-  function gi(yr,k){var o=ind[yr]||{}; return N(o[k])||N(ind[k+'_'+yr])||0;}
-  function indCalc(hm,act,pas,pat,actC,pasC,un,ing,ebit,ebitda){
-    return {
-      liquidez:   pasC>0?actC/pasC:(gi('2025','liquidez')||0),
-      endeud:     act>0?pas/act:0,
-      roe:        pat>0?un/pat:0,
-      roa:        act>0?un/act:0,
-      mBruto:     ing>0?(hm?hm.gb:0)/ing:0,
-      mEbit:      ing>0?ebit/ing:0,
-      mNeto:      ing>0?un/ing:0,
-      ebitda:     ebitda,
-      deudaEbitda:ebitda>0?pas/ebitda:0
+  function mapYr(h,yr){
+    var m={
+      ing:  N(h.ingresos||h.c401||h.ing),
+      costo:N(h.costo||h.costoVentas||h.c501),
+      gb:   N(h.utilidadBruta||h.gb),
+      gop:  N(h.gastosOp||h.gastosOperativos||h.c502),
+      ebit: N(h.ebit||h.c600),
+      ir:   N(h.impuestoRenta||h.ir),
+      un:   N(h.utilidadNeta||h.c607||h.un),
+      dep:  N(h.depreciacion||h.dep),
+      act:  N(h.activo||h.activoTotal||h.c1||h.act),
+      pas:  N(h.pasivo||h.pasivoTotal||h.c2||h.pas),
+      pat:  N(h.patrimonio||h.patrimonioTotal||h.c3||h.pat),
+      actC: N(h.activoCorriente||h['c101']||h.actC),
+      pasC: N(h.pasivoCorriente||h['c201']||h.pasC)
     };
+    m.gb  = m.gb  ||(m.ing-m.costo);
+    m.pat = m.pat ||(m.act-m.pas);
+    m.ebitda=N(h.ebitda)||(m.ebit+m.dep);
+    return m;
   }
-  var i24=indCalc(h24m,h24m.act,h24m.pas,h24m.pat,h24m.actC,h24m.pasC,h24m.un,h24m.ing,h24m.ebit,h24m.ebitda);
-  var i25=indCalc(h25m,h25m.act,h25m.pas,h25m.pat,h25m.actC,h25m.pasC,h25m.un,h25m.ing,h25m.ebit,h25m.ebitda);
-  var i26=indCalc(p26m,p26m.act,p26m.pas,p26m.pat,p26m.actC,p26m.pasC,p26m.un,p26m.ing,p26m.ebit,p26m.ebitda);
-  var i27=indCalc(null,p27act,p27pas,p27pat,p27actC,p27pasC,p27un,p27ing,p27ebit,p27ebitda);
-  // Override con indicadores calculados por IA si vienen
-  if(gi('2025','liquidez')) i25.liquidez=gi('2025','liquidez');
-  if(gi('2025','roe'))      i25.roe=gi('2025','roe')>1?gi('2025','roe')/100:gi('2025','roe');
-  if(gi('2025','margenNeto')) i25.mNeto=gi('2025','margenNeto')>1?gi('2025','margenNeto')/100:gi('2025','margenNeto');
+  var v24=mapYr(h24); var v25=mapYr(h25); var v26=mapYr(p26);
+  var p27ing  =N(op27.ingresos||op27.ing);
+  var p27costo=N(op27.costoVentas||op27.costo);
+  var p27ub   =N(op27.utilidadBruta||op27.gb)||(p27ing-p27costo);
+  var p27gop  =N(op27.gastosVentas||0)+N(op27.gastosAdmin||0)||N(op27.gastosOp||0);
+  var p27ebit =N(op27.ebit||mpm27.ebit)||(p27ub-p27gop);
+  var i27res  =N(inv27.resultado_inversion||inv27.resultadoInversion||0);
+  var f27res  =N(fin27.resultado_financiacion||fin27.resultadoFinanciacion||0);
+  var p27uai  =N(p27.utilidadAntesImpuestos||p27.utilidadAntesIR)||(p27ebit+i27res+f27res);
+  var p27ir   =N(p27.impuestoRenta)||(p27uai*0.25);
+  var p27un   =N(p27.utilidadNeta)||(p27uai-p27ir);
+  var p27ebitda=N(mpm27.ebitda)||(p27ebit+N(op27.depreciacion||0));
+  var p27act  =N(p27.activoTotal||p27.activo);
+  var p27pas  =N(p27.pasivoTotal||p27.pasivo);
+  var p27pat  =N(p27.patrimonioTotal||p27.patrimonio)||(p27act-p27pas);
+  var p27actC =N(p27.activoCorriente||0);
+  var p27pasC =N(p27.pasivoCorriente||0);
+  var v27={ing:p27ing,costo:p27costo,gb:p27ub,gop:p27gop,ebit:p27ebit,ir:p27ir,un:p27un,dep:N(op27.depreciacion||0),act:p27act,pas:p27pas,pat:p27pat,actC:p27actC,pasC:p27pasC,ebitda:p27ebitda};
 
-  function varP(a,b){return (a&&a!==0)?(b-a)/Math.abs(a):null;}
-
-  // ── Cargar SheetJS ───────────────────────────────────────────────
-  function loadXLSX(cb){
-    if(window._XLSXStyle){cb(window._XLSXStyle);return;}
-    var prev=window.XLSX;
+  // ── Cargar JSZip y generar XLSX como XML puro ────────────────────
+  function loadJSZip(cb){
+    if(window.JSZip){cb(window.JSZip);return;}
     var s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
-    s.onload=function(){window._XLSXStyle=window.XLSX;window.XLSX=prev;cb(window._XLSXStyle);};
-    s.onerror=function(){cb(window.XLSX);};
+    s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+    s.onload=function(){cb(window.JSZip);};
+    s.onerror=function(){alert('Error cargando JSZip.');};
     document.head.appendChild(s);
   }
-  
-  loadXLSX(function(XLSX){
-    var wb=XLSX.utils.book_new();
 
-    // ── PALETA (ARGB sin #) ──────────────────────────────────────
-    var C={
-      azulOsc:'FF0D1B2A', azulMed:'FF1565C0', azulCla:'FFD1E8FF',
-      verdOsc:'FF14532D', verdCla:'FFD1FAE5',
-      amarillo:'FFFEF3C7', grisOsc:'FF1E293B',
-      grisMed:'FF64748B', grisCla:'FFF1F5F9',
-      blanco:'FFFFFFFF', rojoCla:'FFFEE2E2',
-      rojoFt:'FF991B1B', verdFt:'FF14532D'
-    };
+  loadJSZip(function(JSZip){
+    // ── Helpers XML ──────────────────────────────────────────────
+    function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+    function fx(f){return isFinite(f)?f:0;}
 
-    // ── FÁBRICAS DE ESTILO ───────────────────────────────────────
-    function S(fill,font,aln,border,numFmt){
-      var s={};
-      if(fill) s.fill={patternType:'solid',fgColor:{argb:fill}};
-      if(font) s.font=font;
-      if(aln)  s.alignment=aln;
-      if(border){ s.border={top:{style:'thin',color:{argb:'FFB0BEC5'}},left:{style:'thin',color:{argb:'FFB0BEC5'}},bottom:{style:'thin',color:{argb:'FFB0BEC5'}},right:{style:'thin',color:{argb:'FFB0BEC5'}}}; }
-      if(numFmt) s.numFmt=numFmt;
-      return s;
+    // Índice de estilos (referenciados por xf index)
+    // styleId: 0=normal, 1=hdrAzulOsc, 2=hdrAzulMed, 3=hdrGris,
+    //          4=lblBold, 5=lbl, 6=numNormal, 7=numBold,
+    //          8=numAzulCla, 9=numVerdCla, 10=numAmarillo, 11=numRojoCla,
+    //          12=pctNormal, 13=pctVerd, 14=pctRojo, 15=pctGris,
+    //          16=ratioNormal, 17=lblGris, 18=lblAzulOsc,
+    //          19=numBoldAzulCla, 20=numBoldVerdCla, 21=numBoldAmarillo, 22=numBoldRojoCla
+    var stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<fonts count="8">'
+    +'<font><sz val="10"/><name val="Calibri"/><color rgb="FF1E293B"/></font>'                          // 0 normal
+    +'<font><sz val="12"/><b/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>'                      // 1 header blanco bold
+    +'<font><sz val="10"/><b/><name val="Calibri"/><color rgb="FF1E293B"/></font>'                      // 2 bold gris oscuro
+    +'<font><sz val="10"/><name val="Calibri"/><color rgb="FF64748B"/></font>'                          // 3 gris medio
+    +'<font><sz val="10"/><b/><name val="Calibri"/><color rgb="FF14532D"/></font>'                      // 4 verde oscuro bold
+    +'<font><sz val="10"/><b/><name val="Calibri"/><color rgb="FF991B1B"/></font>'                      // 5 rojo oscuro bold
+    +'<font><sz val="8"/><i/><name val="Calibri"/><color rgb="FF64748B"/></font>'                       // 6 pie gris itálico
+    +'<font><sz val="10"/><b/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>'                      // 7 blanco bold
+    +'</fonts>'
+    +'<fills count="12">'
+    +'<fill><patternFill patternType="none"/></fill>'                                                    // 0 none (requerido)
+    +'<fill><patternFill patternType="gray125"/></fill>'                                                 // 1 gray (requerido)
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FF0D1B2A"/></patternFill></fill>'             // 2 azul oscuro
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FF1565C0"/></patternFill></fill>'             // 3 azul medio
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFD1E8FF"/></patternFill></fill>'             // 4 azul claro
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFD1FAE5"/></patternFill></fill>'             // 5 verde claro
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>'             // 6 amarillo
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>'             // 7 rojo claro
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>'             // 8 gris claro
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></patternFill></fill>'             // 9 gris oscuro
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill>'             // 10 blanco
+    +'<fill><patternFill patternType="solid"><fgColor rgb="FFE8F5E9"/></patternFill></fill>'             // 11 verde var+
+    +'</fills>'
+    +'<borders count="3">'
+    +'<border><left/><right/><top/><bottom/><diagonal/></border>'                                        // 0 sin borde
+    +'<border><left style="thin"><color rgb="FFB0BEC5"/></left><right style="thin"><color rgb="FFB0BEC5"/></right><top style="thin"><color rgb="FFB0BEC5"/></top><bottom style="thin"><color rgb="FFB0BEC5"/></bottom><diagonal/></border>' // 1 borde gris
+    +'<border><left style="medium"><color rgb="FF1565C0"/></left><right style="medium"><color rgb="FF1565C0"/></right><top style="medium"><color rgb="FF1565C0"/></top><bottom style="medium"><color rgb="FF1565C0"/></bottom><diagonal/></border>' // 2 borde azul
+    +'</borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="23">'
+    // 0: normal texto
+    +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment horizontal="left" vertical="center"/></xf>'
+    // 1: header azul oscuro (título)
+    +'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+    // 2: header azul medio
+    +'<xf numFmtId="0" fontId="7" fillId="3" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+    // 3: header gris oscuro
+    +'<xf numFmtId="0" fontId="1" fillId="9" borderId="1" xfId="0"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+    // 4: label bold (subtotal)
+    +'<xf numFmtId="0" fontId="2" fillId="10" borderId="1" xfId="0"><alignment horizontal="left" vertical="center"/></xf>'
+    // 5: label normal indent
+    +'<xf numFmtId="0" fontId="0" fillId="10" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="1"/></xf>'
+    // 6: número normal #,##0.00
+    +'<xf numFmtId="4" fontId="0" fillId="10" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>'
+    // 7: número bold
+    +'<xf numFmtId="4" fontId="2" fillId="10" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>'
+    // 8: número azul claro (Ganancia Bruta)
+    +'<xf numFmtId="4" fontId="0" fillId="4" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>'
+    // 9: número verde claro (EBIT)
+    +'<xf numFmtId="4" fontId="0" fillId="5" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>'
+    // 10: número amarillo (Utilidad Neta)
+    +'<xf numFmtId="4" fontId="0" fillId="6" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>'
+    // 11: número rojo claro (Pasivo)
+    +'<xf numFmtId="4" fontId="0" fillId="7" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>'
+    // 12: porcentaje normal 0.00%
+    +'<xf numFmtId="10" fontId="0" fillId="8" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+    // 13: porcentaje verde (var positiva)
+    +'<xf numFmtId="10" fontId="4" fillId="5" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+    // 14: porcentaje rojo (var negativa)
+    +'<xf numFmtId="10" fontId="5" fillId="7" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+    // 15: porcentaje gris (—)
+    +'<xf numFmtId="10" fontId="3" fillId="8" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+    // 16: ratio 0.00x
+    +'<xf numFmtId="0" fontId="0" fillId="10" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+    // 17: label gris claro
+    +'<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0"><alignment horizontal="left" vertical="center" indent="2"/></xf>'
+    // 18: sección gris oscuro (separador)
+    +'<xf numFmtId="0" fontId="7" fillId="9" borderId="0" xfId="0"><alignment horizontal="left" vertical="center" indent="1"/></xf>'
+    // 19: label bold azul claro (Ganancia Bruta)
+    +'<xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0"><alignment horizontal="left" vertical="center"/></xf>'
+    // 20: label bold verde claro (EBIT)
+    +'<xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0"><alignment horizontal="left" vertical="center"/></xf>'
+    // 21: label bold amarillo (Utilidad Neta)
+    +'<xf numFmtId="0" fontId="2" fillId="6" borderId="1" xfId="0"><alignment horizontal="left" vertical="center"/></xf>'
+    // 22: label bold rojo claro (Pasivo)
+    +'<xf numFmtId="0" fontId="2" fillId="7" borderId="1" xfId="0"><alignment horizontal="left" vertical="center"/></xf>'
+    +'</cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+    +'</styleSheet>';
+
+    // ── Helper: celda XML ────────────────────────────────────────
+    function cv(col,row,val,si,formula,type){
+      var ref=col+row;
+      if(formula){
+        return '<c r="'+ref+'" s="'+si+'"'+(type?' t="'+type+'"':'')+'><f>'+esc(formula)+'</f><v>'+fx(val)+'</v></c>';
+      }
+      if(type==='s'){
+        return '<c r="'+ref+'" s="'+si+'" t="s"><v>'+val+'</v></c>';
+      }
+      if(type==='n'||val===0||typeof val==='number'){
+        return '<c r="'+ref+'" s="'+si+'"><v>'+fx(val)+'</v></c>';
+      }
+      return '<c r="'+ref+'" s="'+si+'" t="inlineStr"><is><t>'+esc(val)+'</t></is></c>';
     }
-    var AL={cC:{horizontal:'center',vertical:'center'},cL:{horizontal:'left',vertical:'center'},cR:{horizontal:'right',vertical:'center'},wrap:{horizontal:'center',vertical:'center',wrapText:true}};
-    var FU='#,##0.00'; var FP='0.00%'; var FX='0.00"x"';
+    // Columnas: A=lbl B=2024 C=2025 D=2026 E=2027 F=VAR
+    var COLS=['A','B','C','D','E','F'];
 
-    function sTit(bg,fgRgb,sz){return S(bg,{bold:true,sz:sz||13,color:{argb:'FF'+fgRgb},name:'Calibri'},AL.cC,false);}
-    function sHdr(bg){return S(bg,{bold:true,sz:10,color:{argb:C.blanco},name:'Calibri'},AL.cC,true);}
-    function sLbl(bg,bold,indent){return S(bg||C.blanco,{bold:!!bold,sz:10,color:{argb:C.grisOsc},name:'Calibri'},{horizontal:'left',vertical:'center',indent:indent||0},true);}
-    function sNum(bg,bold,numFmt){return S(bg||C.blanco,{bold:!!bold,sz:10,color:{argb:C.grisOsc},name:'Calibri'},AL.cR,true,numFmt||FU);}
-    function sVarP(v){
-      if(v===null||v===undefined) return S(C.grisCla,{sz:10,color:{argb:C.grisMed},name:'Calibri'},AL.cC,true,FP);
-      var bg=v>=0?C.verdCla:C.rojoCla; var fg=v>=0?C.verdFt:C.rojoFt;
-      return S(bg,{bold:false,sz:10,color:{argb:'FF'+fg},name:'Calibri'},AL.cC,true,FP);
+    // ── SHARED STRINGS ───────────────────────────────────────────
+    var ss=[]; var ssMap={};
+    function si(str){
+      var k=String(str);
+      if(ssMap[k]===undefined){ssMap[k]=ss.length;ss.push(k);}
+      return ssMap[k];
     }
-    function sEmpty(){return S(C.blanco,null,null,false);}
 
-    // ── Helper: fila de datos ERI/ESF ───────────────────────────
-    function dataRow(lbl,v24,v25,v26,v27,bold,bg,numFmt){
-      var vr=varP(v26,v27);
-      return [
-        {v:lbl,   s:sLbl(bg,bold,bold?0:1)},
-        {v:N(v24),s:sNum(bg,bold,numFmt),t:'n'},
-        {v:N(v25),s:sNum(bg,bold,numFmt),t:'n'},
-        {v:N(v26),s:sNum(bg,bold,numFmt),t:'n'},
-        {v:N(v27),s:sNum(bg,bold,numFmt),t:'n'},
-        vr!==null?{v:vr,s:sVarP(vr),t:'n'}:{v:'—',s:S(bg||C.blanco,{sz:10,color:{argb:C.grisMed}},AL.cC,true)}
-      ];
-    }
-    function titRow(lbl,bg,cols){
-      cols=cols||6;
-      var r=[{v:lbl,s:sTit(bg,'FFFFFF',11)}];
-      for(var i=1;i<cols;i++) r.push({v:'',s:sTit(bg,'FFFFFF',11)});
+    // ── HOJA 1: ESTADO DE RESULTADOS ─────────────────────────────
+    // Mapa de filas (1-indexed para Excel):
+    // 1: título DINAMIT
+    // 2: empresa/RUC
+    // 3: subtítulo
+    // 4: encabezados columnas
+    // 5: Ingresos (datos hardcoded, base de fórmulas)
+    // 6: Costo
+    // 7: GANANCIA BRUTA = B5-B6 (fórmula)
+    // 8: Gastos Op
+    // 9: EBIT = B7+B8 (fórmula, gastos son negativos)
+    // 10: IR
+    // 11: UTILIDAD NETA = B9+B10
+    // 12: vacío
+    // 13: sección MÁRGENES
+    // 14: Margen Bruto = B7/B5
+    // 15: Margen EBIT = B9/B5
+    // 16: Margen Neto = B11/B5
+    // 17: vacío
+    // 18: sección VARIACIONES
+    // 19: Var Ingresos
+    // 20: Var EBIT
+    // 21: Var Utilidad Neta
+    // 22: pie
+
+    function buildERI(){
+      var r='';
+      var RH=1; // fila título
+      // F1: título
+      r+='<row r="1" ht="22" customHeight="1">'
+        +cv('A',1,si('DINAMIT — INFORME DE PROYECCIONES NIIF ECUADOR'),1,'','s')
+        +'<c r="B1" s="1"/><c r="C1" s="1"/><c r="D1" s="1"/><c r="E1" s="1"/><c r="F1" s="1"/>'
+        +'</row>';
+      // F2: empresa
+      r+='<row r="2" ht="20" customHeight="1">'
+        +cv('A',2,si('Empresa: '+nm),2,'','s')
+        +'<c r="B2" s="2"/><c r="C2" s="2"/>'
+        +cv('D',2,si('RUC: '+rucN),2,'','s')
+        +cv('E',2,si('Fuente: Supercias Ecuador'),0,'','s')
+        +cv('F',2,si(fecha),0,'','s')
+        +'</row>';
+      // F3: subtítulo
+      r+='<row r="3" ht="30" customHeight="1">'
+        +cv('A',3,si('Historico 2024-2025 (Supercias Ecuador) | Proyeccion 2026 (NIC 1) | Proyeccion 2027 (NIIF 18)'),0,'','s')
+        +'<c r="B3" s="0"/><c r="C3" s="0"/><c r="D3" s="0"/><c r="E3" s="0"/><c r="F3" s="0"/>'
+        +'</row>';
+      // F4: encabezados
+      r+='<row r="4" ht="30" customHeight="1">'
+        +cv('A',4,si('CUENTA / LINEA SUPERCIAS'),3,'','s')
+        +cv('B',4,si('2024 Real'),3,'','s')
+        +cv('C',4,si('2025 Real'),3,'','s')
+        +cv('D',4,si('2026 Proy NIC 1'),2,'','s')
+        +cv('E',4,si('2027 Proy NIIF 18'),2,'','s')
+        +cv('F',4,si('VAR. 26-27'),3,'','s')
+        +'</row>';
+      // F5: Ingresos (valores base, sin fórmula)
+      r+='<row r="5" ht="18" customHeight="1">'
+        +cv('A',5,si('Ingresos actividades ordinarias (c401)'),5,'','s')
+        +cv('B',5,v24.ing,6,null,'n')+cv('C',5,v25.ing,6,null,'n')
+        +cv('D',5,v26.ing,6,null,'n')+cv('E',5,v27.ing,6,null,'n')
+        +'<c r="F5" s="15"/>'
+        +'</row>';
+      // F6: Costo ventas
+      r+='<row r="6" ht="18" customHeight="1">'
+        +cv('A',6,si('(-) Costo de ventas y produccion (c501)'),5,'','s')
+        +cv('B',6,v24.costo,6,null,'n')+cv('C',6,v25.costo,6,null,'n')
+        +cv('D',6,v26.costo,6,null,'n')+cv('E',6,v27.costo,6,null,'n')
+        +'<c r="F6" s="15"/>'
+        +'</row>';
+      // F7: GANANCIA BRUTA — fórmula =B5-B6
+      r+='<row r="7" ht="20" customHeight="1">'
+        +cv('A',7,si('GANANCIA BRUTA (c401-c501)'),19,'','s')
+        +cv('B',7,v24.gb,8,'B5-B6')+cv('C',7,v25.gb,8,'C5-C6')
+        +cv('D',7,v26.gb,8,'D5-D6')+cv('E',7,v27.gb,8,'E5-E6')
+        +cv('F',7,(v27.gb-v26.gb)/(Math.abs(v26.gb)||1),15,'IF(D7<>0,(E7-D7)/ABS(D7),0)')
+        +'</row>';
+      // F8: Gastos operativos
+      r+='<row r="8" ht="18" customHeight="1">'
+        +cv('A',8,si('(-) Gastos de administracion y ventas (c502)'),5,'','s')
+        +cv('B',8,v24.gop,6,null,'n')+cv('C',8,v25.gop,6,null,'n')
+        +cv('D',8,v26.gop,6,null,'n')+cv('E',8,v27.gop,6,null,'n')
+        +'<c r="F8" s="15"/>'
+        +'</row>';
+      // F9: EBIT — fórmula =B7+B8 (gastos son negativos en los datos)
+      r+='<row r="9" ht="20" customHeight="1">'
+        +cv('A',9,si('★ RESULTADO OPERACIONAL — EBIT (c600)'),20,'','s')
+        +cv('B',9,v24.ebit,9,'B7+B8')+cv('C',9,v25.ebit,9,'C7+C8')
+        +cv('D',9,v26.ebit,9,'D7+D8')+cv('E',9,v27.ebit,9,'E7+E8')
+        +cv('F',9,(v27.ebit-v26.ebit)/(Math.abs(v26.ebit)||1),15,'IF(D9<>0,(E9-D9)/ABS(D9),0)')
+        +'</row>';
+      // F10: IR
+      r+='<row r="10" ht="18" customHeight="1">'
+        +cv('A',10,si('(-) Gastos financieros e IR netos'),5,'','s')
+        +cv('B',10,v24.ir,6,null,'n')+cv('C',10,v25.ir,6,null,'n')
+        +cv('D',10,v26.ir,6,null,'n')+cv('E',10,v27.ir,6,null,'n')
+        +'<c r="F10" s="15"/>'
+        +'</row>';
+      // F11: UTILIDAD NETA — fórmula =B9+B10
+      r+='<row r="11" ht="22" customHeight="1">'
+        +cv('A',11,si('★ UTILIDAD NETA DEL EJERCICIO (c607)'),21,'','s')
+        +cv('B',11,v24.un,10,'B9+B10')+cv('C',11,v25.un,10,'C9+C10')
+        +cv('D',11,v26.un,10,'D9+D10')+cv('E',11,v27.un,10,'E9+E10')
+        +cv('F',11,(v27.un-v26.un)/(Math.abs(v26.un)||1),15,'IF(D11<>0,(E11-D11)/ABS(D11),0)')
+        +'</row>';
+      // F12: vacío
+      r+='<row r="12" ht="8"/>';
+      // F13: sección MÁRGENES
+      r+='<row r="13" ht="18" customHeight="1">'
+        +cv('A',13,si('— MARGENES —'),18,'','s')
+        +'<c r="B13" s="18"/><c r="C13" s="18"/><c r="D13" s="18"/><c r="E13" s="18"/><c r="F13" s="18"/>'
+        +'</row>';
+      // F14: Margen Bruto = B7/B5
+      r+='<row r="14" ht="18" customHeight="1">'
+        +cv('A',14,si('Margen Bruto'),17,'','s')
+        +cv('B',14,v24.ing?v24.gb/v24.ing:0,12,'IF(B5<>0,B7/B5,0)')
+        +cv('C',14,v25.ing?v25.gb/v25.ing:0,12,'IF(C5<>0,C7/C5,0)')
+        +cv('D',14,v26.ing?v26.gb/v26.ing:0,12,'IF(D5<>0,D7/D5,0)')
+        +cv('E',14,v27.ing?v27.gb/v27.ing:0,12,'IF(E5<>0,E7/E5,0)')
+        +'<c r="F14" s="15"/>'
+        +'</row>';
+      // F15: Margen EBIT
+      r+='<row r="15" ht="18" customHeight="1">'
+        +cv('A',15,si('Margen EBIT'),17,'','s')
+        +cv('B',15,v24.ing?v24.ebit/v24.ing:0,12,'IF(B5<>0,B9/B5,0)')
+        +cv('C',15,v25.ing?v25.ebit/v25.ing:0,12,'IF(C5<>0,C9/C5,0)')
+        +cv('D',15,v26.ing?v26.ebit/v26.ing:0,12,'IF(D5<>0,D9/D5,0)')
+        +cv('E',15,v27.ing?v27.ebit/v27.ing:0,12,'IF(E5<>0,E9/E5,0)')
+        +'<c r="F15" s="15"/>'
+        +'</row>';
+      // F16: Margen Neto
+      r+='<row r="16" ht="18" customHeight="1">'
+        +cv('A',16,si('Margen Neto'),17,'','s')
+        +cv('B',16,v24.ing?v24.un/v24.ing:0,12,'IF(B5<>0,B11/B5,0)')
+        +cv('C',16,v25.ing?v25.un/v25.ing:0,12,'IF(C5<>0,C11/C5,0)')
+        +cv('D',16,v26.ing?v26.un/v26.ing:0,12,'IF(D5<>0,D11/D5,0)')
+        +cv('E',16,v27.ing?v27.un/v27.ing:0,12,'IF(E5<>0,E11/E5,0)')
+        +'<c r="F16" s="15"/>'
+        +'</row>';
+      // F17: vacío
+      r+='<row r="17" ht="8"/>';
+      // F18: sección VARIACIONES
+      r+='<row r="18" ht="18" customHeight="1">'
+        +cv('A',18,si('— VARIACIONES vs AÑO ANTERIOR —'),18,'','s')
+        +'<c r="B18" s="18"/><c r="C18" s="18"/><c r="D18" s="18"/><c r="E18" s="18"/><c r="F18" s="18"/>'
+        +'</row>';
+      function varRow2(rowN,lbl,bRef,cRef,dRef,eRef,vb,vc,vd,ve){
+        var r2='<row r="'+rowN+'" ht="18" customHeight="1">'
+          +cv('A',rowN,si(lbl),17,'','s')
+          +'<c r="B'+rowN+'" s="15"/>'
+          +cv('C',rowN,vc,vc>=0?13:14,'IF('+bRef+'<>0,('+cRef+'-'+bRef+')/ABS('+bRef+'),0)')
+          +cv('D',rowN,vd,vd>=0?13:14,'IF('+cRef+'<>0,('+dRef+'-'+cRef+')/ABS('+cRef+'),0)')
+          +cv('E',rowN,ve,ve>=0?13:14,'IF('+dRef+'<>0,('+eRef+'-'+dRef+')/ABS('+dRef+'),0)')
+          +'<c r="F'+rowN+'" s="15"/>'
+          +'</row>';
+        return r2;
+      }
+      var vc19=v25.ing&&v24.ing?(v25.ing-v24.ing)/Math.abs(v24.ing):0;
+      var vd19=v26.ing&&v25.ing?(v26.ing-v25.ing)/Math.abs(v25.ing):0;
+      var ve19=v27.ing&&v26.ing?(v27.ing-v26.ing)/Math.abs(v26.ing):0;
+      r+=varRow2(19,'Var% Ingresos','B5','C5','D5','E5',0,vc19,vd19,ve19);
+      var vc20=v25.ebit&&v24.ebit?(v25.ebit-v24.ebit)/Math.abs(v24.ebit):0;
+      var vd20=v26.ebit&&v25.ebit?(v26.ebit-v25.ebit)/Math.abs(v25.ebit):0;
+      var ve20=v27.ebit&&v26.ebit?(v27.ebit-v26.ebit)/Math.abs(v26.ebit):0;
+      r+=varRow2(20,'Var% EBIT','B9','C9','D9','E9',0,vc20,vd20,ve20);
+      var vc21=v25.un&&v24.un?(v25.un-v24.un)/Math.abs(v24.un):0;
+      var vd21=v26.un&&v25.un?(v26.un-v25.un)/Math.abs(v25.un):0;
+      var ve21=v27.un&&v26.un?(v27.un-v26.un)/Math.abs(v26.un):0;
+      r+=varRow2(21,'Var% Utilidad Neta','B11','C11','D11','E11',0,vc21,vd21,ve21);
+      // F22: pie
+      r+='<row r="22" ht="14" customHeight="1">'
+        +cv('A',22,si('Generado por DINAMIT © | Fuente: Supercias Ecuador | Normas: NIC 1 / NIIF 18 | '+fecha),6,'','s')
+        +'<c r="B22" s="6"/><c r="C22" s="6"/><c r="D22" s="6"/><c r="E22" s="6"/><c r="F22" s="6"/>'
+        +'</row>';
       return r;
     }
-    function hdrRow(labels,bgs){
-      return labels.map(function(h,i){return {v:h,s:sHdr(bgs?bgs[i]||C.grisOsc:C.grisOsc)};});
-    }
-    function emptyRow(cols){var r=[]; for(var i=0;i<(cols||6);i++) r.push({v:'',s:sEmpty()}); return r;}
-    function secRow(lbl,cols){
-      cols=cols||6;
-      var r=[{v:lbl,s:S(C.grisOsc,{bold:true,sz:10,color:{argb:C.blanco},italic:true,name:'Calibri'},{horizontal:'left',vertical:'center',indent:1},false)}];
-      for(var i=1;i<cols;i++) r.push({v:'',s:S(C.grisOsc,null,null,false)});
+
+    // ── HOJA 2: SITUACIÓN FINANCIERA ─────────────────────────────
+    // F1:título F2:empresa F3:encabezados
+    // F4:ACTIVO TOTAL F5:Activo Corriente F6:Activo No Corriente
+    // F7:vacío F8:PASIVO TOTAL F9:Pas Corriente F10:Pas No Corriente
+    // F11:vacío F12:PATRIMONIO
+    function buildESF(){
+      var r='';
+      r+='<row r="1" ht="22" customHeight="1">'
+        +cv('A',1,si('ESTADO DE SITUACION FINANCIERA (USD) — NIC 1 / NIIF 18'),1,'','s')
+        +'<c r="B1" s="1"/><c r="C1" s="1"/><c r="D1" s="1"/><c r="E1" s="1"/><c r="F1" s="1"/>'
+        +'</row>';
+      r+='<row r="2" ht="20" customHeight="1">'
+        +cv('A',2,si('Empresa: '+nm+'  |  RUC: '+rucN+'  |  '+fecha),2,'','s')
+        +'<c r="B2" s="2"/><c r="C2" s="2"/><c r="D2" s="2"/><c r="E2" s="2"/><c r="F2" s="2"/>'
+        +'</row>';
+      r+='<row r="3" ht="30" customHeight="1">'
+        +cv('A',3,si('CUENTA'),3,'','s')
+        +cv('B',3,si('2024 Real'),3,'','s')+cv('C',3,si('2025 Real'),3,'','s')
+        +cv('D',3,si('2026 NIC 1'),2,'','s')+cv('E',3,si('2027 NIIF 18'),2,'','s')
+        +cv('F',3,si('VAR. 26-27'),3,'','s')
+        +'</row>';
+      function esfRow(rowN,lbl,b,c,dd,e,bold,styleL,styleN,refB,refC,refD,refE){
+        var varV=dd?(e-dd)/Math.abs(dd):0;
+        var varF=refD?'IF('+refD+'<>0,('+refE+'-'+refD+')/ABS('+refD+'),0)':null;
+        return '<row r="'+rowN+'" ht="'+(bold?20:18)+'" customHeight="1">'
+          +cv('A',rowN,si(lbl),styleL,'','s')
+          +cv('B',rowN,b,styleN,refB?null:null,'n')
+          +cv('C',rowN,c,styleN,refC?null:null,'n')
+          +cv('D',rowN,dd,styleN,refD?null:null,'n')
+          +cv('E',rowN,e,styleN,refE?null:null,'n')
+          +cv('F',rowN,varV,varV>=0?13:14,varF)
+          +'</row>';
+      }
+      r+=esfRow(4,'ACTIVO TOTAL (c1)',v24.act,v25.act,v26.act,v27.act,true,19,8);
+      r+='<row r="5" ht="18" customHeight="1">'
+        +cv('A',5,si('   Activo Corriente (c101)'),5,'','s')
+        +cv('B',5,v24.actC,6)+cv('C',5,v25.actC,6)+cv('D',5,v26.actC,6)+cv('E',5,v27.actC,6)
+        +'<c r="F5" s="15"/></row>';
+      r+='<row r="6" ht="18" customHeight="1">'
+        +cv('A',6,si('   Activo No Corriente (c102)'),5,'','s')
+        +cv('B',6,v24.act-v24.actC,6,'B4-B5')+cv('C',6,v25.act-v25.actC,6,'C4-C5')
+        +cv('D',6,v26.act-v26.actC,6,'D4-D5')+cv('E',6,v27.act-v27.actC,6,'E4-E5')
+        +'<c r="F6" s="15"/></row>';
+      r+='<row r="7" ht="8"/>';
+      r+=esfRow(8,'PASIVO TOTAL (c2)',v24.pas,v25.pas,v26.pas,v27.pas,true,22,11);
+      r+='<row r="9" ht="18" customHeight="1">'
+        +cv('A',9,si('   Pasivo Corriente (c201)'),5,'','s')
+        +cv('B',9,v24.pasC,6)+cv('C',9,v25.pasC,6)+cv('D',9,v26.pasC,6)+cv('E',9,v27.pasC,6)
+        +'<c r="F9" s="15"/></row>';
+      r+='<row r="10" ht="18" customHeight="1">'
+        +cv('A',10,si('   Pasivo No Corriente (c202)'),5,'','s')
+        +cv('B',10,v24.pas-v24.pasC,6,'B8-B9')+cv('C',10,v25.pas-v25.pasC,6,'C8-C9')
+        +cv('D',10,v26.pas-v26.pasC,6,'D8-D9')+cv('E',10,v27.pas-v27.pasC,6,'E8-E9')
+        +'<c r="F10" s="15"/></row>';
+      r+='<row r="11" ht="8"/>';
+      var varPat=(v27.pat-v26.pat)/(Math.abs(v26.pat)||1);
+      r+='<row r="12" ht="20" customHeight="1">'
+        +cv('A',12,si('PATRIMONIO NETO (c3)'),20,'','s')
+        +cv('B',12,v24.pat,9,'B4-B8')+cv('C',12,v25.pat,9,'C4-C8')
+        +cv('D',12,v26.pat,9,'D4-D8')+cv('E',12,v27.pat,9,'E4-E8')
+        +cv('F',12,varPat,varPat>=0?13:14,'IF(D12<>0,(E12-D12)/ABS(D12),0)')
+        +'</row>';
+      r+='<row r="13" ht="8"/>';
+      r+='<row r="14" ht="14" customHeight="1">'
+        +cv('A',14,si('Generado por DINAMIT © | '+fecha),6,'','s')
+        +'<c r="B14" s="6"/><c r="C14" s="6"/><c r="D14" s="6"/><c r="E14" s="6"/><c r="F14" s="6"/>'
+        +'</row>';
       return r;
     }
 
-    // ════════════════════════════════════════════════════════════════
-    // HOJA 1 — ESTADO DE RESULTADOS
-    // ════════════════════════════════════════════════════════════════
-    var r1=[];
-    r1.push(titRow('⚡  DINAMIT — INFORME DE PROYECCIONES NIIF ECUADOR',C.azulOsc,6));
-    r1.push([
-      {v:'Empresa: '+nm,s:sTit(C.azulMed,'FFFFFF',11)},{v:'',s:sTit(C.azulMed,'FFFFFF',11)},{v:'',s:sTit(C.azulMed,'FFFFFF',11)},
-      {v:'RUC: '+rucN,s:S(C.azulMed,{bold:true,sz:10,color:{argb:C.blanco},name:'Calibri'},AL.cC)},
-      {v:'Fuente: Supercias Ecuador / DINAMIT',s:S(C.grisCla,{sz:8,color:{argb:C.grisMed},italic:true,name:'Calibri'},AL.cC)},
-      {v:fecha,s:S(C.grisCla,{sz:9,color:{argb:C.grisMed},name:'Calibri'},AL.cC)}
-    ]);
-    r1.push([{v:'Histórico 2024–2025 (Supercias Ecuador)  |  Proyección 2026 (NIC 1)  |  Proyección 2027 (NIIF 18 — 3 Categorías + MPM)',s:S(C.grisCla,{sz:9,italic:true,color:{argb:C.grisMed},name:'Calibri'},AL.wrap)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)}]);
-    r1.push(emptyRow(6));
-    r1.push(titRow('ESTADO DE RESULTADOS INTEGRAL — 4 PERÍODOS (USD)',C.azulMed,6));
-    r1.push(hdrRow(['CUENTA / LÍNEA SUPERCIAS','2024 Real','2025 Real','2026 Proy NIC 1','2027 Proy NIIF 18','VAR. 26→27'],
-                   [C.grisOsc,C.grisOsc,C.grisOsc,C.azulMed,C.azulMed,C.grisOsc]));
-    r1.push(dataRow('Ingresos actividades ordinarias (c401)',         h24m.ing, h25m.ing, p26m.ing, p27ing));
-    r1.push(dataRow('(-) Costo de ventas y producción (c501)',        h24m.costo,h25m.costo,p26m.costo,p27costo));
-    r1.push(dataRow('GANANCIA BRUTA (c401-c501)',                     h24m.gb,  h25m.gb,  p26m.gb,  p27ub,   true,C.azulCla));
-    r1.push(dataRow('(-) Gastos de administración y ventas (c502)',   h24m.gop, h25m.gop, p26m.gop, p27gop));
-    r1.push(dataRow('★ RESULTADO OPERACIONAL — EBIT (c600)',          h24m.ebit,h25m.ebit,p26m.ebit,p27ebit, true,C.verdCla));
-    r1.push(dataRow('(-) Impuesto a la Renta neto (NIC 12)',          h24m.ir,  h25m.ir,  p26m.ir,  p27ir));
-    r1.push(emptyRow(6));
-    r1.push(dataRow('★ UTILIDAD NETA DEL EJERCICIO (c607)',           h24m.un,  h25m.un,  p26m.un,  p27un,   true,C.amarillo));
-    r1.push(emptyRow(6));
-    // Márgenes
-    r1.push(secRow('— MÁRGENES —',6));
-    function margRow(lbl,v24,v25,v26,v27){
-      return [{v:lbl,s:sLbl(C.grisCla,false,2)},
-        {v:v24,s:sNum(C.grisCla,false,FP),t:'n'},{v:v25,s:sNum(C.grisCla,false,FP),t:'n'},
-        {v:v26,s:sNum(C.grisCla,false,FP),t:'n'},{v:v27,s:sNum(C.grisCla,false,FP),t:'n'},
-        {v:'',s:S(C.grisCla)}];
+    // ── HOJA 3: INDICADORES ───────────────────────────────────────
+    // Referencias a Hoja ERI ('ERI'!B5) y ESF ('ESF'!B4)
+    function buildIND(){
+      var r='';
+      r+='<row r="1" ht="22" customHeight="1">'
+        +cv('A',1,si('INDICADORES FINANCIEROS CLAVE — DINAMIT'),1,'','s')
+        +'<c r="B1" s="1"/><c r="C1" s="1"/><c r="D1" s="1"/><c r="E1" s="1"/><c r="F1" s="1"/>'
+        +'</row>';
+      r+='<row r="2" ht="20" customHeight="1">'
+        +cv('A',2,si('Empresa: '+nm+'  |  RUC: '+rucN),2,'','s')
+        +'<c r="B2" s="2"/><c r="C2" s="2"/><c r="D2" s="2"/><c r="E2" s="2"/>'
+        +cv('F',2,si('Referencia'),3,'','s')
+        +'</row>';
+      r+='<row r="3" ht="30" customHeight="1">'
+        +cv('A',3,si('INDICADOR'),3,'','s')
+        +cv('B',3,si('2024 Real'),3,'','s')+cv('C',3,si('2025 Real'),3,'','s')
+        +cv('D',3,si('2026 NIC 1'),2,'','s')+cv('E',3,si('2027 NIIF 18'),2,'','s')
+        +cv('F',3,si('BENCHMARK'),3,'','s')
+        +'</row>';
+      function iRow2(rowN,lbl,vb,vc,vd,ve,fB,fC,fD,fE,fmt,ref){
+        // fmt: 12=pct, 16=ratio/veces
+        return '<row r="'+rowN+'" ht="18" customHeight="1">'
+          +cv('A',rowN,si(lbl),17,'','s')
+          +cv('B',rowN,vb,fmt,fB)+cv('C',rowN,vc,fmt,fC)
+          +cv('D',rowN,vd,fmt,fD)+cv('E',rowN,ve,fmt,fE)
+          +cv('F',rowN,si(ref||''),0,'','s')
+          +'</row>';
+      }
+      r+='<row r="4" ht="18" customHeight="1">'
+        +cv('A',4,si('— LIQUIDEZ Y SOLVENCIA —'),18,'','s')
+        +'<c r="B4" s="18"/><c r="C4" s="18"/><c r="D4" s="18"/><c r="E4" s="18"/><c r="F4" s="18"/>'
+        +'</row>';
+      var liq24=v24.pasC?v24.actC/v24.pasC:0, liq25=v25.pasC?v25.actC/v25.pasC:0;
+      var liq26=v26.pasC?v26.actC/v26.pasC:0, liq27=v27.pasC?v27.actC/v27.pasC:0;
+      r+=iRow2(5,'Liquidez Corriente (veces)',liq24,liq25,liq26,liq27,
+        'IF(\'ESF\'!B9<>0,\'ESF\'!B5/\'ESF\'!B9,0)','IF(\'ESF\'!C9<>0,\'ESF\'!C5/\'ESF\'!C9,0)',
+        'IF(\'ESF\'!D9<>0,\'ESF\'!D5/\'ESF\'!D9,0)','IF(\'ESF\'!E9<>0,\'ESF\'!E5/\'ESF\'!E9,0)',
+        16,'> 1.0 = saludable');
+      var end24=v24.act?v24.pas/v24.act:0, end25=v25.act?v25.pas/v25.act:0;
+      var end26=v26.act?v26.pas/v26.act:0, end27=v27.act?v27.pas/v27.act:0;
+      r+=iRow2(6,'Endeudamiento Total (%)',end24,end25,end26,end27,
+        'IF(\'ESF\'!B4<>0,\'ESF\'!B8/\'ESF\'!B4,0)','IF(\'ESF\'!C4<>0,\'ESF\'!C8/\'ESF\'!C4,0)',
+        'IF(\'ESF\'!D4<>0,\'ESF\'!D8/\'ESF\'!D4,0)','IF(\'ESF\'!E4<>0,\'ESF\'!E8/\'ESF\'!E4,0)',
+        12,'< 60% = conservador');
+      r+='<row r="7" ht="8"/>';
+      r+='<row r="8" ht="18" customHeight="1">'
+        +cv('A',8,si('— RENTABILIDAD —'),18,'','s')
+        +'<c r="B8" s="18"/><c r="C8" s="18"/><c r="D8" s="18"/><c r="E8" s="18"/><c r="F8" s="18"/>'
+        +'</row>';
+      var roe24=v24.pat?v24.un/v24.pat:0, roe25=v25.pat?v25.un/v25.pat:0;
+      var roe26=v26.pat?v26.un/v26.pat:0, roe27=v27.pat?v27.un/v27.pat:0;
+      r+=iRow2(9,'ROE — Retorno Patrimonio (%)',roe24,roe25,roe26,roe27,
+        'IF(\'ESF\'!B12<>0,\'ERI\'!B11/\'ESF\'!B12,0)','IF(\'ESF\'!C12<>0,\'ERI\'!C11/\'ESF\'!C12,0)',
+        'IF(\'ESF\'!D12<>0,\'ERI\'!D11/\'ESF\'!D12,0)','IF(\'ESF\'!E12<>0,\'ERI\'!E11/\'ESF\'!E12,0)',
+        12,'> 10% = aceptable');
+      var roa24=v24.act?v24.un/v24.act:0, roa25=v25.act?v25.un/v25.act:0;
+      var roa26=v26.act?v26.un/v26.act:0, roa27=v27.act?v27.un/v27.act:0;
+      r+=iRow2(10,'ROA — Retorno Activos (%)',roa24,roa25,roa26,roa27,
+        'IF(\'ESF\'!B4<>0,\'ERI\'!B11/\'ESF\'!B4,0)','IF(\'ESF\'!C4<>0,\'ERI\'!C11/\'ESF\'!C4,0)',
+        'IF(\'ESF\'!D4<>0,\'ERI\'!D11/\'ESF\'!D4,0)','IF(\'ESF\'!E4<>0,\'ERI\'!E11/\'ESF\'!E4,0)',
+        12,'> 5% = eficiente');
+      r+=iRow2(11,'Margen Bruto (%)',v24.ing?v24.gb/v24.ing:0,v25.ing?v25.gb/v25.ing:0,v26.ing?v26.gb/v26.ing:0,v27.ing?v27.gb/v27.ing:0,
+        '\'ERI\'!B14','\'ERI\'!C14','\'ERI\'!D14','\'ERI\'!E14',12,'Sector referencial');
+      r+=iRow2(12,'Margen EBIT (%)',v24.ing?v24.ebit/v24.ing:0,v25.ing?v25.ebit/v25.ing:0,v26.ing?v26.ebit/v26.ing:0,v27.ing?v27.ebit/v27.ing:0,
+        '\'ERI\'!B15','\'ERI\'!C15','\'ERI\'!D15','\'ERI\'!E15',12,'');
+      r+=iRow2(13,'Margen Neto (%)',v24.ing?v24.un/v24.ing:0,v25.ing?v25.un/v25.ing:0,v26.ing?v26.un/v26.ing:0,v27.ing?v27.un/v27.ing:0,
+        '\'ERI\'!B16','\'ERI\'!C16','\'ERI\'!D16','\'ERI\'!E16',12,'');
+      r+='<row r="14" ht="8"/>';
+      r+='<row r="15" ht="18" customHeight="1">'
+        +cv('A',15,si('— EFICIENCIA (EBITDA / MPM) —'),18,'','s')
+        +'<c r="B15" s="18"/><c r="C15" s="18"/><c r="D15" s="18"/><c r="E15" s="18"/><c r="F15" s="18"/>'
+        +'</row>';
+      r+='<row r="16" ht="18" customHeight="1">'
+        +cv('A',16,si('EBITDA (USD)'),5,'','s')
+        +cv('B',16,v24.ebitda,6)+cv('C',16,v25.ebitda,6)+cv('D',16,v26.ebitda,6)+cv('E',16,v27.ebitda,6)
+        +'<c r="F16" s="15"/></row>';
+      r+='<row r="17" ht="18" customHeight="1">'
+        +cv('A',17,si('EBITDA / Ingresos (%)'),5,'','s')
+        +cv('B',17,v24.ing?v24.ebitda/v24.ing:0,12,'IF(\'ERI\'!B5<>0,B16/\'ERI\'!B5,0)')
+        +cv('C',17,v25.ing?v25.ebitda/v25.ing:0,12,'IF(\'ERI\'!C5<>0,C16/\'ERI\'!C5,0)')
+        +cv('D',17,v26.ing?v26.ebitda/v26.ing:0,12,'IF(\'ERI\'!D5<>0,D16/\'ERI\'!D5,0)')
+        +cv('E',17,v27.ing?v27.ebitda/v27.ing:0,12,'IF(\'ERI\'!E5<>0,E16/\'ERI\'!E5,0)')
+        +'<c r="F17" s="15"/></row>';
+      var dEbitda24=v24.ebitda?v24.pas/v24.ebitda:0, dEbitda25=v25.ebitda?v25.pas/v25.ebitda:0;
+      var dEbitda26=v26.ebitda?v26.pas/v26.ebitda:0, dEbitda27=v27.ebitda?v27.pas/v27.ebitda:0;
+      r+=iRow2(18,'Deuda / EBITDA (veces)',dEbitda24,dEbitda25,dEbitda26,dEbitda27,
+        'IF(B16<>0,\'ESF\'!B8/B16,0)','IF(C16<>0,\'ESF\'!C8/C16,0)',
+        'IF(D16<>0,\'ESF\'!D8/D16,0)','IF(E16<>0,\'ESF\'!E8/E16,0)',
+        16,'< 3.0x = saludable');
+      r+='<row r="19" ht="8"/>';
+      r+='<row r="20" ht="14" customHeight="1">'
+        +cv('A',20,si('① Calculado con datos Supercias Ecuador y proyecciones DINAMIT. Indicadores 2026-2027 son proyecciones NIC 1 / NIIF 18.'),6,'','s')
+        +'<c r="B20" s="6"/><c r="C20" s="6"/><c r="D20" s="6"/><c r="E20" s="6"/><c r="F20" s="6"/>'
+        +'</row>';
+      return r;
     }
-    r1.push(margRow('Margen Bruto',  M(h24m.gb,h24m.ing),  M(h25m.gb,h25m.ing),  M(p26m.gb,p26m.ing),  p27ing>0?p27ub/p27ing:0));
-    r1.push(margRow('Margen EBIT',   M(h24m.ebit,h24m.ing),M(h25m.ebit,h25m.ing),M(p26m.ebit,p26m.ing),p27ing>0?p27ebit/p27ing:0));
-    r1.push(margRow('Margen Neto',   M(h24m.un,h24m.ing),  M(h25m.un,h25m.ing),  M(p26m.un,p26m.ing),  p27ing>0?p27un/p27ing:0));
-    r1.push(emptyRow(6));
-    // Variaciones
-    r1.push(secRow('— VARIACIONES vs AÑO ANTERIOR —',6));
-    function varRow(lbl,v24,v25,v26,v27){
-      var vr25=varP(v24,v25), vr26=varP(v25,v26), vr27=varP(v26,v27);
-      return [{v:lbl,s:sLbl(C.grisCla,false,2)},
-        {v:'—',s:S(C.grisCla,{sz:10,color:{argb:C.grisMed}},AL.cC,true)},
-        vr25!==null?{v:vr25,s:sVarP(vr25),t:'n'}:{v:'—',s:S(C.grisCla,{sz:10,color:{argb:C.grisMed}},AL.cC,true)},
-        vr26!==null?{v:vr26,s:sVarP(vr26),t:'n'}:{v:'—',s:S(C.grisCla,{sz:10,color:{argb:C.grisMed}},AL.cC,true)},
-        vr27!==null?{v:vr27,s:sVarP(vr27),t:'n'}:{v:'—',s:S(C.grisCla,{sz:10,color:{argb:C.grisMed}},AL.cC,true)},
-        {v:'',s:S(C.grisCla)}];
+
+    // ── HOJA 4: ANÁLISIS IA ───────────────────────────────────────
+    function buildIA(){
+      var iaRaw=window._PROY_ANALISIS||d.resumen||'Analisis IA no disponible. Genera nuevas proyecciones para ver el analisis completo.';
+      var iaClean=iaRaw.replace(/<[^>]*>/g,' ').replace(/\s{2,}/g,' ').trim();
+      var r='';
+      r+='<row r="1" ht="22" customHeight="1">'
+        +cv('A',1,si('ANALISIS IA — RECOMENDACIONES EJECUTIVAS DINAMIT'),1,'','s')
+        +'</row>';
+      r+='<row r="2" ht="20" customHeight="1">'
+        +cv('A',2,si('Empresa: '+nm+'  |  RUC: '+rucN+'  |  '+fecha),2,'','s')
+        +'</row>';
+      r+='<row r="3" ht="8"/>';
+      var lines=iaClean.match(/.{1,150}(\s|$)/g)||[iaClean];
+      lines.forEach(function(line,i){
+        var rowN=i+4;
+        r+='<row r="'+rowN+'" ht="30" customHeight="1">'
+          +cv('A',rowN,si(line.trim()),(i%2===0?0:16),'','s')
+          +'</row>';
+      });
+      return r;
     }
-    r1.push(varRow('Var% Ingresos',    h24m.ing, h25m.ing, p26m.ing, p27ing));
-    r1.push(varRow('Var% EBIT',        h24m.ebit,h25m.ebit,p26m.ebit,p27ebit));
-    r1.push(varRow('Var% Utilidad Neta',h24m.un, h25m.un,  p26m.un,  p27un));
-    r1.push(emptyRow(6));
-    r1.push([{v:'Generado por DINAMIT © | Fuente: Supercias Ecuador | Normas: NIC 1 / NIIF 18 | '+fecha,s:S(C.grisCla,{italic:true,sz:8,color:{argb:C.grisMed},name:'Calibri'},{horizontal:'center',vertical:'center'},false)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)}]);
 
-    var ws1=XLSX.utils.aoa_to_sheet(r1);
-    ws1['!cols']=[{wch:46},{wch:17},{wch:17},{wch:17},{wch:17},{wch:12}];
-    ws1['!merges']=[
-      {s:{r:0,c:0},e:{r:0,c:5}},
-      {s:{r:1,c:0},e:{r:1,c:2}},
-      {s:{r:2,c:0},e:{r:2,c:5}},
-      {s:{r:3,c:0},e:{r:3,c:5}},
-      {s:{r:4,c:0},e:{r:4,c:5}},
-    ];
-
-    // ════════════════════════════════════════════════════════════════
-    // HOJA 2 — SITUACIÓN FINANCIERA
-    // ════════════════════════════════════════════════════════════════
-    var r2=[];
-    r2.push(titRow('ESTADO DE SITUACIÓN FINANCIERA (USD) — NIC 1 / NIIF 18',C.azulOsc,6));
-    r2.push([{v:'Empresa: '+nm+'  |  RUC: '+rucN+'  |  '+fecha,s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)}]);
-    r2.push(emptyRow(6));
-    r2.push(hdrRow(['CUENTA','2024 Real','2025 Real','2026 NIC 1','2027 NIIF 18','VAR. 26→27'],
-                   [C.grisOsc,C.grisOsc,C.grisOsc,C.azulMed,C.azulMed,C.grisOsc]));
-    r2.push(dataRow('ACTIVO TOTAL (c1)',              h24m.act,  h25m.act,  p26m.act,  p27act,  true,C.azulCla));
-    r2.push(dataRow('   Activo Corriente (c101)',     h24m.actC, h25m.actC, p26m.actC, p27actC));
-    r2.push(dataRow('   Activo No Corriente (c102)',  h24m.act-h24m.actC,h25m.act-h25m.actC,p26m.act-p26m.actC,p27act-p27actC));
-    r2.push(emptyRow(6));
-    r2.push(dataRow('PASIVO TOTAL (c2)',              h24m.pas,  h25m.pas,  p26m.pas,  p27pas,  true,C.rojoCla));
-    r2.push(dataRow('   Pasivo Corriente (c201)',     h24m.pasC, h25m.pasC, p26m.pasC, p27pasC));
-    r2.push(dataRow('   Pasivo No Corriente (c202)',  h24m.pas-h24m.pasC,h25m.pas-h25m.pasC,p26m.pas-p26m.pasC,p27pas-p27pasC));
-    r2.push(emptyRow(6));
-    r2.push(dataRow('PATRIMONIO NETO (c3)',           h24m.pat,  h25m.pat,  p26m.pat,  p27pat,  true,C.verdCla));
-    r2.push(emptyRow(6));
-    r2.push([{v:'Generado por DINAMIT © | '+fecha,s:S(C.grisCla,{italic:true,sz:8,color:{argb:C.grisMed},name:'Calibri'},{horizontal:'center'},false)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)}]);
-
-    var ws2=XLSX.utils.aoa_to_sheet(r2);
-    ws2['!cols']=[{wch:46},{wch:17},{wch:17},{wch:17},{wch:17},{wch:12}];
-    ws2['!merges']=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];
-
-    // ════════════════════════════════════════════════════════════════
-    // HOJA 3 — INDICADORES
-    // ════════════════════════════════════════════════════════════════
-    var r3=[];
-    r3.push(titRow('INDICADORES FINANCIEROS CLAVE — DINAMIT',C.azulOsc,6));
-    r3.push([{v:'Empresa: '+nm+'  |  RUC: '+rucN,s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'',s:sTit(C.azulMed,'FFFFFF',10)},{v:'Referencia',s:sHdr(C.azulMed)}]);
-    r3.push(emptyRow(6));
-    r3.push(hdrRow(['INDICADOR','2024 Real','2025 Real','2026 NIC 1','2027 NIIF 18','BENCHMARK'],
-                   [C.grisOsc,C.grisOsc,C.grisOsc,C.azulMed,C.azulMed,C.grisOsc]));
-    function iRow(lbl,v24,v25,v26,v27,fmt,ref){
-      return [{v:lbl,s:sLbl(null,false,1)},
-        {v:N(v24),s:sNum(null,false,fmt),t:'n'},{v:N(v25),s:sNum(null,false,fmt),t:'n'},
-        {v:N(v26),s:sNum(null,false,fmt),t:'n'},{v:N(v27),s:sNum(null,false,fmt),t:'n'},
-        {v:ref||'',s:S(C.grisCla,{italic:true,sz:9,color:{argb:C.grisMed},name:'Calibri'},{horizontal:'center',vertical:'center',wrapText:true},true)}];
+    // ── Función para generar XML de hoja completa ────────────────
+    function wrapSheet(sheetData,cols,merges){
+      var colXml='<cols>';
+      cols.forEach(function(c,i){colXml+='<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+c+'" customWidth="1"/>';});
+      colXml+='</cols>';
+      var mergeXml='';
+      if(merges&&merges.length){
+        mergeXml='<mergeCells count="'+merges.length+'">';
+        merges.forEach(function(m){mergeXml+='<mergeCell ref="'+m+'"/>';});
+        mergeXml+='</mergeCells>';
+      }
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+        +' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        +'<sheetViews><sheetView tabSelected="1" workbookViewId="0"><selection activeCell="A1"/></sheetView></sheetViews>'
+        +colXml
+        +'<sheetData>'+sheetData+'</sheetData>'
+        +mergeXml
+        +'</worksheet>';
     }
-    r3.push(secRow('— LIQUIDEZ Y SOLVENCIA —',6));
-    r3.push(iRow('Liquidez Corriente (veces)',i24.liquidez,i25.liquidez,i26.liquidez,i27.liquidez,FX,'> 1.0 = saludable'));
-    r3.push(iRow('Endeudamiento Total (%)',i24.endeud,i25.endeud,i26.endeud,i27.endeud,FP,'< 60% = conservador'));
-    r3.push(emptyRow(6));
-    r3.push(secRow('— RENTABILIDAD —',6));
-    r3.push(iRow('ROE — Retorno Patrimonio (%)',i24.roe,i25.roe,i26.roe,i27.roe,FP,'> 10% = aceptable'));
-    r3.push(iRow('ROA — Retorno Activos (%)',i24.roa,i25.roa,i26.roa,i27.roa,FP,'> 5% = eficiente'));
-    r3.push(iRow('Margen Bruto (%)',i24.mBruto,i25.mBruto,i26.mBruto,i27.mBruto,FP,'Sector referencial'));
-    r3.push(iRow('Margen EBIT (%)',i24.mEbit,i25.mEbit,i26.mEbit,i27.mEbit,FP,''));
-    r3.push(iRow('Margen Neto (%)',i24.mNeto,i25.mNeto,i26.mNeto,i27.mNeto,FP,''));
-    r3.push(emptyRow(6));
-    r3.push(secRow('— EFICIENCIA NIIF 18 (MPM) —',6));
-    r3.push(iRow('EBITDA (USD)',h24m.ebitda,h25m.ebitda,p26m.ebitda,p27ebitda,FU,''));
-    r3.push(iRow('EBITDA / Ingresos (%)',M(h24m.ebitda,h24m.ing),M(h25m.ebitda,h25m.ing),M(p26m.ebitda,p26m.ing),p27ing>0?p27ebitda/p27ing:0,FP,''));
-    r3.push(iRow('Deuda / EBITDA (veces)',h24m.ebitda>0?h24m.pas/h24m.ebitda:0,h25m.ebitda>0?h25m.pas/h25m.ebitda:0,p26m.ebitda>0?p26m.pas/p26m.ebitda:0,p27ebitda>0?p27pas/p27ebitda:0,FX,'< 3.0x = saludable'));
-    r3.push(emptyRow(6));
-    r3.push([{v:'① Calculado con datos Supercias Ecuador y proyecciones DINAMIT. Los indicadores 2026-2027 son proyecciones bajo NIC 1 y NIIF 18.',s:S(C.grisCla,{italic:true,sz:8,color:{argb:C.grisMed},name:'Calibri'},{horizontal:'center',vertical:'center',wrapText:true},false)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)},{v:'',s:S(C.grisCla)}]);
 
-    var ws3=XLSX.utils.aoa_to_sheet(r3);
-    ws3['!cols']=[{wch:40},{wch:16},{wch:16},{wch:16},{wch:16},{wch:22}];
-    ws3['!merges']=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:4}}];
+    // ── Shared Strings XML ───────────────────────────────────────
+    // Pre-cargar todos los strings
+    buildERI(); buildESF(); buildIND(); buildIA(); // poblar ss[]
+    // regenerar con ss[] completo
+    ss=[]; ssMap={};
+    var eriXml=buildERI();
+    var esfXml=buildESF();
+    var indXml=buildIND();
+    var iaXml=buildIA();
 
-    // ════════════════════════════════════════════════════════════════
-    // HOJA 4 — ANÁLISIS IA
-    // ════════════════════════════════════════════════════════════════
-    var r4=[];
-    r4.push(titRow('ANÁLISIS IA — RECOMENDACIONES EJECUTIVAS',C.azulOsc,1));
-    r4.push([{v:'Empresa: '+nm+'  |  RUC: '+rucN+'  |  '+fecha,s:sTit(C.azulMed,'FFFFFF',10)}]);
-    r4.push([{v:'',s:sEmpty()}]);
-    var iaRaw=window._PROY_ANALISIS||d.resumen||'Análisis IA no disponible.';
-    var iaClean=iaRaw.replace(/<[^>]*>/g,' ').replace(/\s{2,}/g,' ').trim();
-    // Dividir en líneas de ~120 chars para legibilidad
-    var iaLines=[];
-    var tmp=iaClean;
-    while(tmp.length>0){
-      var cut=tmp.length>120?tmp.lastIndexOf(' ',120):tmp.length;
-      if(cut<80) cut=120;
-      if(cut>tmp.length) cut=tmp.length;
-      iaLines.push(tmp.substring(0,cut).trim());
-      tmp=tmp.substring(cut).trim();
-    }
-    iaLines.forEach(function(line,idx){
-      r4.push([{v:line,s:S(idx%2===0?C.blanco:C.grisCla,{sz:10,name:'Calibri'},{horizontal:'left',vertical:'top',wrapText:true},false)}]);
-    });
-    var ws4=XLSX.utils.aoa_to_sheet(r4);
-    ws4['!cols']=[{wch:100}];
-    ws4['!merges']=[{s:{r:0,c:0},e:{r:0,c:0}},{s:{r:1,c:0},e:{r:1,c:0}}];
+    var ssXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="'+ss.length+'" uniqueCount="'+ss.length+'">'
+      +ss.map(function(s){return '<si><t xml:space="preserve">'+esc(s)+'</t></si>';}).join('')
+      +'</sst>';
 
-    // ── Ensamblar y descargar ────────────────────────────────────
-    XLSX.utils.book_append_sheet(wb,ws1,'Estado de Resultados');
-    XLSX.utils.book_append_sheet(wb,ws2,'Situacion Financiera');
-    XLSX.utils.book_append_sheet(wb,ws3,'Indicadores');
-    XLSX.utils.book_append_sheet(wb,ws4,'Analisis IA');
+    var sheet1=wrapSheet(eriXml,[46,17,17,17,17,12],
+      ['A1:F1','A2:C2','A3:F3','A4:F4','A13:F13','A18:F18','A22:F22']);
+    var sheet2=wrapSheet(esfXml,[46,17,17,17,17,12],
+      ['A1:F1','A2:F2','A14:F14']);
+    var sheet3=wrapSheet(indXml,[42,16,16,16,16,22],
+      ['A1:F1','A2:E2','A4:F4','A8:F8','A15:F15','A20:F20']);
+    var sheet4=wrapSheet(iaXml,[120],[]);
 
-    var wbOpts={bookType:'xlsx',type:'array',cellStyles:true};
-    var buf=XLSX.write(wb,wbOpts);
-    var blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    var url=URL.createObjectURL(blob);
-    var a=document.createElement('a');
-    a.href=url;
-    a.download='DINAMIT_ProyeccionesNIIF_'+nm.replace(/[^a-zA-Z0-9]/g,'_').substring(0,20)+'_'+rucN+'.xlsx';
-    a.click(); URL.revokeObjectURL(url);
+    // ── Archivos del ZIP ─────────────────────────────────────────
+    var wb_xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+      +' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      +'<sheets>'
+      +'<sheet name="ERI" sheetId="1" r:id="rId1"/>'
+      +'<sheet name="ESF" sheetId="2" r:id="rId2"/>'
+      +'<sheet name="Indicadores" sheetId="3" r:id="rId3"/>'
+      +'<sheet name="Analisis IA" sheetId="4" r:id="rId4"/>'
+      +'</sheets>'
+      +'</workbook>';
+
+    var wb_rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+      +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+      +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>'
+      +'<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>'
+      +'<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+      +'<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      +'</Relationships>';
+
+    var pkg_rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+      +'</Relationships>';
+
+    var content_types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      +'<Default Extension="xml" ContentType="application/xml"/>'
+      +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      +'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      +'<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      +'<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      +'<Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      +'<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+      +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+      +'</Types>';
+
+    // ── Armar ZIP y descargar ────────────────────────────────────
+    var zip=new JSZip();
+    zip.file('[Content_Types].xml', content_types);
+    zip.file('_rels/.rels', pkg_rels);
+    zip.file('xl/workbook.xml', wb_xml);
+    zip.file('xl/_rels/workbook.xml.rels', wb_rels);
+    zip.file('xl/styles.xml', stylesXml);
+    zip.file('xl/sharedStrings.xml', ssXml);
+    zip.file('xl/worksheets/sheet1.xml', sheet1);
+    zip.file('xl/worksheets/sheet2.xml', sheet2);
+    zip.file('xl/worksheets/sheet3.xml', sheet3);
+    zip.file('xl/worksheets/sheet4.xml', sheet4);
+
+    zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+      .then(function(blob){
+        var url=URL.createObjectURL(blob);
+        var a=document.createElement('a');
+        a.href=url;
+        a.download='DINAMIT_ProyeccionesNIIF_'+nm.replace(/[^a-zA-Z0-9]/g,'_').substring(0,20)+'_'+rucN+'.xlsx';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
   });
 }
 

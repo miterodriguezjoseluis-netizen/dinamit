@@ -4979,7 +4979,8 @@ function doSearch(){
       if(!_canSearch('ind')){
         if(typeof gtag!=='undefined') gtag('event','paywall_activado',{'termino':q,'tipo_busqueda':sType,'plan':'individual'});
         _registrarAnalytica(row[F.ru]||_acSelectedRuc||q, row);
-        _mostrarModalPlanSelector(row[F.ru]||q, row[F.nm]||q);
+        _moOpenRow=row;
+        _mostrarModalPlanSelector(row[F.rn]||q, row[F.nm]||q);
         return;
       }
       _freeInd++;
@@ -4999,7 +5000,8 @@ function doSearch(){
       if(typeof gtag!=='undefined') gtag('event','paywall_activado',{'termino':q,'tipo_busqueda':sType,'plan':'individual'});
       _registrarAnalytica(row[F.ru]||q, row);
       const nmRow=row[F.nm]||q;
-      _mostrarModalPlanSelector(row[F.ru]||q, nmRow);
+      _moOpenRow=row;
+      _mostrarModalPlanSelector(row[F.rn]||q, nmRow);
       return;
     }
     _freeInd++;

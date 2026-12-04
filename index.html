@@ -1939,27 +1939,67 @@ async function preloadData(){
           +'<div style="font-size:7.5pt;color:#64748b;margin-top:2pt">'+x[1]+'</div></div>';
       });
       html+='</div>'
-        /* ERI */
-        +'<div class="section"><div class="sec-hdr">📋 ESTADO DE RESULTADOS INTEGRAL <span>4 Períodos USD</span></div>'
+        /* ERI COMPARATIVO 4 PERÍODOS — NIC 1 */
+        +'<div class="section"><div class="sec-hdr">📋 ESTADO DE RESULTADOS INTEGRAL — NIC 1 PRESENTACIÓN <span>4 Períodos USD</span></div>'
         +'<table><thead><tr style="background:#1a3a55">'
-        +['CUENTA','2024 Real','2025 Real','2026 Proy NIC 1','2027 Proy NIIF 18'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
+        +['CUENTA / REF. CATÁLOGO SUPERCIAS','2024 Real','2025 Real','2026 Proy NIC 1','2027 Proy NIIF 18'].map(function(h,i){return '<th style="padding:7pt '+(i===0?'8pt':'6pt')+';color:#fff;font-size:8.5pt;'+(i>0?'text-align:right':'text-align:left')+';font-weight:700">'+h+'</th>';}).join('')
         +'</tr></thead><tbody>';
-      [['Ingresos actividades ordinarias (c401)','ingresos',true],
+      [['Ingresos por actividades ordinarias (c401)','ingresos',false],
        ['  (-) Costo de ventas y producción (c501)','costo',false],
-       ['GANANCIA BRUTA','gb',true],
-       ['  (-) Gastos administración y ventas (c502)','gastosOp',false],
-       ['★ EBIT — Resultado Operacional (c600)','ebit',true],
-       ['  (-) Gastos financieros e IR netos ①',null,false],
+       ['GANANCIA BRUTA (c401-c501)','gb',true],
+       ['  (-) Gastos de administración y ventas (c502)','gastosOp',false],
+       ['  Otros ingresos / (gastos) operativos','zero',false],
+       ['★ EBIT — RESULTADO DE OPERACIÓN','ebit',true],
+       ['  (+/-) Resultado actividades de inversión','zero',false],
+       ['  (+/-) Resultado actividades de financiación','zero',false],
+       ['  (-) Gastos financieros e IR ①',null,false],
        ['UTILIDAD NETA DEL EJERCICIO (c607)','utilidadNeta',true]]
         .forEach(function(r){
           var adjRow=(r[1]===null);
-          var v24=adjRow?(cv('h24','ebit')-cv('h24','utilidadNeta')):cv('h24',r[1]||'');
-          var v25=adjRow?(cv('h25','ebit')-cv('h25','utilidadNeta')):cv('h25',r[1]||'');
-          var v26=adjRow?(cv('p26','ebit')-cv('p26','utilidadNeta')):cv('p26',r[1]||'');
-          var v27=adjRow?(cv('p27','ebit')-cv('p27','utilidadNeta')):cv('p27',r[1]||'');
+          var zeroRow=(r[1]==='zero');
+          var v24=adjRow?(cv('h24','ebit')-cv('h24','utilidadNeta')):zeroRow?0:cv('h24',r[1]||'');
+          var v25=adjRow?(cv('h25','ebit')-cv('h25','utilidadNeta')):zeroRow?0:cv('h25',r[1]||'');
+          var v26=adjRow?(cv('p26','ebit')-cv('p26','utilidadNeta')):zeroRow?0:cv('p26',r[1]||'');
+          var v27=adjRow?(cv('p27','ebit')-cv('p27','utilidadNeta')):zeroRow?0:cv('p27',r[1]||'');
           html+=tRow([r[0],$f(v24),$f(v25),$f(v26),$f(v27)],false,r[2]);
         });
       html+='<tr><td colspan="5" style="padding:5pt 8pt;font-size:7.5pt;color:#64748b;background:#fffbf0;border-top:0.5pt solid #fde68a">① Gastos financieros e Impuesto a la Renta no se desglosan en el catálogo Supercias. Valor = diferencia entre EBIT y Utilidad Neta reportada (c607).</td></tr>';
+      html+='</tbody></table></div>'
+
+        /* NIIF 18 — ERI 2027: 3 CATEGORÍAS OBLIGATORIAS (presentación completa) */
+        +'<div class="section"><div class="sec-hdr">⭐ NIIF 18 — ERI 2027: 3 CATEGORÍAS OBLIGATORIAS (Vigente 1 ene 2027) <span>§16-18 NIIF 18</span></div>'
+        +'<table style="margin-bottom:0"><thead>'
+        +'<tr style="background:#0D2B1E"><th colspan="2" style="padding:6pt 10pt;color:#4ade80;font-size:9pt;text-align:left">CATEGORÍA / CONCEPTO</th><th style="padding:6pt 8pt;color:#4ade80;font-size:9pt;text-align:right">USD 2027</th><th style="padding:6pt 8pt;color:#94a3b8;font-size:8pt;text-align:center">NOTA</th></tr>'
+        +'</thead><tbody>';
+      /* — Sección I: Operación — */
+      html+=tRow(['I. ACTIVIDADES DE OPERACIÓN (§16 NIIF 18)','','',''],true,false);
+      html+=tRow(['  Ingresos por actividades ordinarias','', $f(Number(op27.ingresos)||0),''],false,false);
+      html+=tRow(['  (-) Costo de ventas','', $f(Number(op27.costoVentas)||0),''],false,false);
+      html+=tRow(['  GANANCIA BRUTA','', $f(Number(op27.utilidadBruta)||0),''],false,true);
+      html+=tRow(['  (-) Gastos de ventas y distribución','', $f(Number(op27.gastosVentas)||0),''],false,false);
+      html+=tRow(['  (-) Gastos de administración','', $f(Number(op27.gastosAdmin)||0),''],false,false);
+      html+=tRow(['  Otros ingresos / (gastos) operativos','','$0',''],false,false);
+      html+=tRow(['★ EBIT — Resultado de Operación (subtotal obligatorio §16)','', $f(Number(op27.ebit||mpm27.ebit)||0),'§16'],false,true);
+      /* — Sección II: Inversión — */
+      html+=tRow(['II. ACTIVIDADES DE INVERSIÓN (§17 NIIF 18)','','',''],true,false);
+      html+=tRow(['  Ingresos por inversiones','', $f(Number(inv27.ingresoInversion)||0),''],false,false);
+      html+=tRow(['  (-) Gastos de inversión','', $f(Number(inv27.gastoInversion)||0),''],false,false);
+      html+=tRow(['  RESULTADO DE INVERSIÓN','', $f(Number(inv27.resultado_inversion)||0),'§17'],false,true);
+      /* — Sección III: Financiación — */
+      var fin27=p27.actividades_financiacion||{};
+      html+=tRow(['III. ACTIVIDADES DE FINANCIACIÓN (§18 NIIF 18)','','',''],true,false);
+      html+=tRow(['  Ingresos financieros','', $f(Number(fin27.ingresosFinancieros)||0),''],false,false);
+      html+=tRow(['  (-) Gastos financieros','', $f(Number(fin27.gastosFinancieros)||0),''],false,false);
+      html+=tRow(['  RESULTADO DE FINANCIACIÓN','', $f(Number(fin27.resultado_financiacion)||0),'§18'],false,true);
+      /* — Cierre — */
+      html+=tRow(['','','',''],false,false);
+      html+=tRow(['Utilidad antes de Impuesto a la Renta','', $f(Number(p27.utilidadAntesImpuestos)||0),'NIC 12'],false,true);
+      html+=tRow(['  (-) Impuesto a la Renta Corriente (25%)','', $f(Number(p27.impuestoRenta)||0),''],false,false);
+      html+=tRow(['✦ UTILIDAD NETA DEL EJERCICIO','', $f(Number(p27.utilidadNeta)||0),''],false,true);
+      html+='<tr style="background:#fefce8"><td colspan="4" style="padding:5pt 8pt;font-size:7.5pt;color:#78716c">MPM — Medidas de Rendimiento Alternativas (§48-71 NIIF 18): EBIT = '
+        +$f(Number(mpm27.ebit)||0)+' · EBITDA = '+$f(Number(mpm27.ebitda)||0)
+        +(mpm27.margenOperacional?' · Margen Operacional = '+mpm27.margenOperacional:'')
+        +'</td></tr>';
       html+='</tbody></table></div>'
         /* ESF */
         +'<div class="section"><div class="sec-hdr">🏦 ESTADO DE SITUACIÓN FINANCIERA <span>4 Períodos USD — Supercias</span></div>'

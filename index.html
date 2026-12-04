@@ -5150,6 +5150,9 @@ if ('serviceWorker' in navigator) {
 // ── NAV CSS EXTRA ─────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', function(){
+  // Inicializar Firebase en background para todos los usuarios (analytics)
+  setTimeout(initFirebase, 1000);
+
   // Timeout: si carga tarda más de 35 seg, avisar
   var _loadTimeout=setTimeout(function(){
     var lbl=document.getElementById('prog-lbl');
@@ -5203,9 +5206,13 @@ function _getGeo(cb){
 }
 
 function _registrarAnalytica(rucN, row){
-  // Inicializar Firebase si no está listo (usuarios normales que nunca abrieron el admin)
-  if(typeof firebase==='undefined'){ initFirebase(); setTimeout(function(){ _registrarAnalytica(rucN,row); },2000); return; }
-  if(!firebase.apps||!firebase.apps.length){ initFirebase(); setTimeout(function(){ _registrarAnalytica(rucN,row); },1500); return; }
+  // Si Firebase no está listo, reintentar hasta 3 veces con delay
+  if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length){
+    initFirebase();
+    var _retries=(_registrarAnalytica._r=(_registrarAnalytica._r||0)+1);
+    if(_retries<=3) setTimeout(function(){ _registrarAnalytica._r=0; _registrarAnalytica(rucN,row); },2000);
+    return;
+  }
   var nm=(row&&row[F.nm])||'';
   var ciiu=(row&&row[F.ci])||'';
   var exp=(row&&row[F.ex])||'';

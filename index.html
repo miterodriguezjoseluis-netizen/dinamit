@@ -1856,7 +1856,7 @@ async function preloadData(){
     window.descargaExtPDF=function(){
       if(!_proyDataExt_g){return;}
       var d=_proyDataExt_g,p26=d.proyNIC1_2026||{},p27=d.proyNIIF18_2027||{};
-      var op27=p27.actividades_operacion||{},mpm27=p27.mpm||{};
+      var op27=p27.actividades_operacion||{},inv27=p27.actividades_inversion||{},fin27=p27.actividades_financiacion||{},mpm27=p27.mpm||{};
       var h24=window._PROY_ES24||{},h25=window._PROY_ES25||{};
       var emp=window._PROY_EMP||'Empresa',ruc=window._PROY_RUC||'';
       var fecha=new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});

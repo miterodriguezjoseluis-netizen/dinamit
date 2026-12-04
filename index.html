@@ -6504,29 +6504,51 @@ function renderAdminAnalytics(el){
 function _buildAnalyticsUI(el, docs){
   var total=docs.length;
   var gratis=docs.filter(function(d){return d.tipo==='gratis';}).length;
-  var pagados=docs.filter(function(d){return d.tipo==='pagado';}).length;
+  // Plan $1 = tipo pagado sin módulo proyecciones (consultaN<=3 aprox) o campo plan1
+  // Plan $10 = tipo pagado con módulo proyecciones o campo plan10
+  // Como el campo plan no existe aún en docs históricos, usamos heurística:
+  // si consultaN>3 asumimos plan $10, sino $1. Si hay campo plan lo usamos directamente.
+  var plan1=docs.filter(function(d){
+    if(d.tipo!=='pagado') return false;
+    if(d.plan==='10'||d.plan===10||d.modulo==='proyecciones') return false;
+    return true;
+  }).length;
+  var plan10=docs.filter(function(d){
+    if(d.tipo!=='pagado') return false;
+    return (d.plan==='10'||d.plan===10||d.modulo==='proyecciones');
+  }).length;
+  var pagados=plan1+plan10;
   var adminC=docs.filter(function(d){return d.tipo==='admin';}).length;
   var conv=total>0?((pagados/total)*100).toFixed(1):0;
+  var ingresosEst=(plan1*1)+(plan10*10);
 
   // Agrupar por fecha
   var porFecha={};
   docs.forEach(function(d){
     var f=d.fecha||'Sin fecha';
-    if(!porFecha[f]) porFecha[f]={total:0,gratis:0,pagados:0};
+    if(!porFecha[f]) porFecha[f]={total:0,gratis:0,plan1:0,plan10:0};
     porFecha[f].total++;
     if(d.tipo==='gratis') porFecha[f].gratis++;
-    if(d.tipo==='pagado') porFecha[f].pagados++;
+    else if(d.tipo==='pagado'){
+      if(d.plan==='10'||d.plan===10||d.modulo==='proyecciones') porFecha[f].plan10++;
+      else porFecha[f].plan1++;
+    }
   });
   var fechas=Object.keys(porFecha).sort().reverse().slice(0,14);
 
-  // Top empresas
+  // Top empresas con desglose por plan
   var porEmpresa={};
   docs.forEach(function(d){
     var k=(d.ruc||'')+'|'+(d.empresa||'Sin nombre');
-    if(!porEmpresa[k]) porEmpresa[k]={empresa:d.empresa||'',ruc:d.ruc||'',n:0,prov:d.provEmpresa||''};
+    if(!porEmpresa[k]) porEmpresa[k]={empresa:d.empresa||'',ruc:d.ruc||'',n:0,gratis:0,plan1:0,plan10:0,prov:d.provEmpresa||'',pais:d.paisCliente||''};
     porEmpresa[k].n++;
+    if(d.tipo==='gratis') porEmpresa[k].gratis++;
+    else if(d.tipo==='pagado'){
+      if(d.plan==='10'||d.plan===10||d.modulo==='proyecciones') porEmpresa[k].plan10++;
+      else porEmpresa[k].plan1++;
+    }
   });
-  var topEmpresas=Object.values(porEmpresa).sort(function(a,b){return b.n-a.n;}).slice(0,10);
+  var topEmpresas=Object.values(porEmpresa).sort(function(a,b){return b.n-a.n;}).slice(0,15);
 
   // Por provincia empresa
   var porProv={};
@@ -6548,14 +6570,6 @@ function _buildAnalyticsUI(el, docs){
   var porDia={'Lunes':0,'Martes':0,'Miércoles':0,'Jueves':0,'Viernes':0,'Sábado':0,'Domingo':0};
   docs.forEach(function(d){ if(d.diaSemana&&porDia[d.diaSemana]!==undefined) porDia[d.diaSemana]++; });
 
-  // Por CIIU (sector)
-  var porCiiu={};
-  docs.forEach(function(d){
-    var c=d.ciiu?d.ciiu.slice(0,2):'??';
-    porCiiu[c]=(porCiiu[c]||0)+1;
-  });
-  var topCiiu=Object.entries(porCiiu).sort(function(a,b){return b[1]-a[1];}).slice(0,6);
-
   // Por ciudad cliente
   var porCiudad={};
   docs.forEach(function(d){
@@ -6564,11 +6578,13 @@ function _buildAnalyticsUI(el, docs){
   });
   var topCiudad=Object.entries(porCiudad).sort(function(a,b){return b[1]-a[1];}).slice(0,6);
 
-  function barW(v,max){ return Math.max(4,Math.round((v/max)*100))+'%'; }
-  function card(label,val,color){
-    return '<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px 14px;text-align:center">'
-      +'<div style="font-size:10px;color:rgba(255,255,255,.45);margin-bottom:3px">'+label+'</div>'
-      +'<div style="font-size:22px;font-weight:800;color:'+(color||'#fff')+'">'+val+'</div></div>';
+  function barW(v,max){ return Math.max(4,Math.round((v/Math.max(1,max))*100))+'%'; }
+  function card(label,val,sub,color){
+    return '<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px 10px;text-align:center">'
+      +'<div style="font-size:9.5px;color:rgba(255,255,255,.45);margin-bottom:3px">'+label+'</div>'
+      +'<div style="font-size:20px;font-weight:800;color:'+(color||'#fff')+'">'+val+'</div>'
+      +(sub?'<div style="font-size:9px;color:rgba(255,255,255,.35);margin-top:2px">'+sub+'</div>':'')
+      +'</div>';
   }
   function miniBar(label,val,max,color){
     return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
@@ -6576,6 +6592,12 @@ function _buildAnalyticsUI(el, docs){
       +'<div style="flex:1;background:rgba(255,255,255,.07);border-radius:4px;height:12px">'
       +'<div style="width:'+barW(val,max)+';background:'+color+';border-radius:4px;height:12px"></div></div>'
       +'<div style="width:28px;text-align:right;font-size:10px;font-weight:700;color:rgba(255,255,255,.8)">'+val+'</div></div>';
+  }
+  function planBadge(tipo,plan,modulo){
+    if(tipo==='admin') return '<span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;background:#fbbf2422;color:#fbbf24">Admin</span>';
+    if(tipo==='gratis') return '<span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;background:#4ade8022;color:#4ade80">Gratis</span>';
+    if(plan==='10'||plan===10||modulo==='proyecciones') return '<span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;background:#a78bfa22;color:#a78bfa">$10</span>';
+    return '<span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;background:#38bdf822;color:#38bdf8">$1</span>';
   }
 
   var maxProv=topProv.length?topProv[0][1]:1;
@@ -6586,40 +6608,52 @@ function _buildAnalyticsUI(el, docs){
 
   var html='';
 
-  // Responsive styles for analytics panel
   html+='<style>'
-    +'.an-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}'
+    +'.an-kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:12px}'
+    +'.an-plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}'
     +'.an-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}'
     +'@media(max-width:620px){'
-    +'.an-kpi-grid{grid-template-columns:repeat(2,1fr)}'
+    +'.an-kpi-grid{grid-template-columns:repeat(3,1fr)}'
+    +'.an-plan-grid{grid-template-columns:repeat(3,1fr)}'
     +'.an-2col{grid-template-columns:1fr}'
     +'}'
     +'</style>';
 
-  // KPIs
+  // ── Fila 1: KPIs generales
   html+='<div class="an-kpi-grid">';
-  html+=card('Total consultas',total,'#60a5fa');
-  html+=card('Gratuitas',gratis,'#4ade80');
-  html+=card('Con pago',pagados,'#a78bfa');
-  html+=card('Conversión',conv+'%','#fbbf24');
+  html+=card('Total consultas',total,'todas las búsquedas','#60a5fa');
+  html+=card('Gratuitas',gratis,total>0?((gratis/total)*100).toFixed(0)+'% del total':'','#4ade80');
+  html+=card('Plan $1',plan1,plan1===1?'1 consulta pagada':plan1+' pagadas','#38bdf8');
+  html+=card('Plan $10',plan10,plan10===1?'1 proyección':'proyecciones','#a78bfa');
+  html+=card('Ingresos est.','$'+ingresosEst,'USD estimado','#fbbf24');
   html+='</div>';
 
-  // Fila 2: por fecha + por día semana
+  // ── Fila 2: por fecha + por día semana
   html+='<div class="an-2col">';
 
-  // Por fecha
+  // Por fecha con barras apiladas (gratis / $1 / $10)
   html+='<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px">';
   html+='<div style="font-size:10.5px;font-weight:700;color:#60a5fa;margin-bottom:8px">📅 Consultas por día</div>';
   fechas.forEach(function(f){
-    var d=porFecha[f]; var max2=Math.max(1,d.total);
-    html+='<div style="margin-bottom:5px">';
-    html+='<div style="display:flex;justify-content:space-between;font-size:9.5px;color:rgba(255,255,255,.5);margin-bottom:2px"><span>'+f+'</span><span>'+d.total+'</span></div>';
-    html+='<div style="display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden">';
-    html+='<div style="width:'+Math.round((d.gratis/Math.max(1,d.total))*100)+'%;background:#4ade80;min-width:2px"></div>';
-    html+='<div style="width:'+Math.round((d.pagados/Math.max(1,d.total))*100)+'%;background:#a78bfa"></div>';
+    var d=porFecha[f]; var mx=Math.max(1,d.total);
+    html+='<div style="margin-bottom:6px">';
+    html+='<div style="display:flex;justify-content:space-between;font-size:9px;color:rgba(255,255,255,.5);margin-bottom:2px">'
+      +'<span>'+f+'</span>'
+      +'<span style="display:flex;gap:6px">'
+      +(d.gratis?'<span style="color:#4ade80">'+d.gratis+' gr</span>':'')
+      +(d.plan1?'<span style="color:#38bdf8">'+d.plan1+' $1</span>':'')
+      +(d.plan10?'<span style="color:#a78bfa">'+d.plan10+' $10</span>':'')
+      +'<span>'+d.total+'</span></span></div>';
+    html+='<div style="display:flex;gap:1px;height:8px;border-radius:4px;overflow:hidden">';
+    if(d.gratis) html+='<div style="width:'+Math.round((d.gratis/mx)*100)+'%;background:#4ade80;min-width:2px"></div>';
+    if(d.plan1) html+='<div style="width:'+Math.round((d.plan1/mx)*100)+'%;background:#38bdf8;min-width:2px"></div>';
+    if(d.plan10) html+='<div style="width:'+Math.round((d.plan10/mx)*100)+'%;background:#a78bfa;min-width:2px"></div>';
     html+='</div></div>';
   });
-  html+='<div style="display:flex;gap:10px;margin-top:6px"><span style="font-size:9px;color:#4ade80">■ Gratuitas</span><span style="font-size:9px;color:#a78bfa">■ Pagadas</span></div>';
+  html+='<div style="display:flex;gap:10px;margin-top:6px">'
+    +'<span style="font-size:9px;color:#4ade80">■ Gratis</span>'
+    +'<span style="font-size:9px;color:#38bdf8">■ $1</span>'
+    +'<span style="font-size:9px;color:#a78bfa">■ $10</span></div>';
   html+='</div>';
 
   // Por día de semana
@@ -6631,24 +6665,20 @@ function _buildAnalyticsUI(el, docs){
   html+='</div>';
   html+='</div>';
 
-  // Fila 3: País cliente + Ciudad cliente
+  // ── Fila 3: País + Ciudad cliente
   html+='<div class="an-2col">';
-
   html+='<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px">';
   html+='<div style="font-size:10.5px;font-weight:700;color:#34d399;margin-bottom:8px">🌍 País del cliente</div>';
   topPais.forEach(function(p){ html+=miniBar(p[0],p[1],maxPais,'#34d399'); });
   html+='</div>';
-
   html+='<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px">';
   html+='<div style="font-size:10.5px;font-weight:700;color:#38bdf8;margin-bottom:8px">🏙 Ciudad / Región cliente</div>';
   topCiudad.forEach(function(c){ html+=miniBar(c[0],c[1],maxCiudad,'#38bdf8'); });
   html+='</div>';
-
   html+='</div>';
 
-  // Fila 4: Provincia empresa + Top empresas
+  // ── Fila 4: Provincia empresa + Top empresas con desglose plan
   html+='<div class="an-2col">';
-
   html+='<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px">';
   html+='<div style="font-size:10.5px;font-weight:700;color:#fb923c;margin-bottom:8px">🗺 Provincia de la empresa</div>';
   topProv.forEach(function(p){ html+=miniBar(p[0],p[1],maxProv,'#fb923c'); });
@@ -6656,35 +6686,44 @@ function _buildAnalyticsUI(el, docs){
 
   html+='<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;padding:12px">';
   html+='<div style="font-size:10.5px;font-weight:700;color:#e879f9;margin-bottom:8px">🔎 Empresas más consultadas</div>';
-  topEmpresas.forEach(function(e){
+  topEmpresas.slice(0,10).forEach(function(e){
     html+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">';
-    html+='<div style="flex:1;min-width:0"><div style="font-size:10px;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e.empresa+'</div>';
-    html+='<div style="font-size:9px;color:rgba(255,255,255,.4)">'+e.ruc+(e.prov?' · '+e.prov:'')+'</div></div>';
-    html+='<div style="font-size:11px;font-weight:800;color:#e879f9;min-width:20px;text-align:right">'+e.n+'</div></div>';
+    html+='<div style="flex:1;min-width:0">'
+      +'<div style="font-size:10px;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e.empresa+'</div>'
+      +'<div style="font-size:9px;color:rgba(255,255,255,.35)">'+e.ruc+(e.prov?' · '+e.prov:'')+(e.pais&&e.pais!=='Ecuador'?' · '+e.pais:'')+'</div>'
+      +'<div style="display:flex;gap:4px;margin-top:1px">'
+      +(e.gratis?'<span style="font-size:8px;color:#4ade80">'+e.gratis+' gr</span>':'')
+      +(e.plan1?'<span style="font-size:8px;color:#38bdf8">'+e.plan1+' $1</span>':'')
+      +(e.plan10?'<span style="font-size:8px;color:#a78bfa">'+e.plan10+' $10</span>':'')
+      +'</div></div>';
+    html+='<div style="font-size:13px;font-weight:800;color:#e879f9;min-width:22px;text-align:right">'+e.n+'</div></div>';
   });
   html+='</div>';
   html+='</div>';
 
-  // Tabla detalle últimas 50
+  // ── Tabla detalle últimas 100 consultas
   html+='<div style="background:#0C1A2E;border:1px solid #1a3a55;border-radius:10px;overflow:hidden;margin-bottom:8px">';
-  html+='<div style="padding:10px 14px;font-size:10.5px;font-weight:700;color:#fff;border-bottom:1px solid #1a3a55">📋 Últimas consultas</div>';
-  html+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:600px">';
+  html+='<div style="padding:10px 14px;border-bottom:1px solid #1a3a55;display:flex;justify-content:space-between;align-items:center">';
+  html+='<span style="font-size:10.5px;font-weight:700;color:#fff">📋 Últimas consultas</span>';
+  html+='<span style="font-size:9px;color:rgba(255,255,255,.35)">'+Math.min(100,total)+' de '+total+'</span>';
+  html+='</div>';
+  html+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:680px">';
   html+='<thead><tr style="background:rgba(255,255,255,.04)">';
-  ['Fecha','Hora','Empresa','RUC','Prov. Empresa','País cliente','Ciudad cliente','Tipo'].forEach(function(h){
-    html+='<th style="padding:7px 10px;font-size:9.5px;color:rgba(255,255,255,.45);text-align:left;white-space:nowrap">'+h+'</th>';
+  ['Fecha','Hora','Empresa','RUC','Prov. Empresa','País','Ciudad','Plan','#C'].forEach(function(h){
+    html+='<th style="padding:7px 8px;font-size:9px;color:rgba(255,255,255,.4);text-align:left;white-space:nowrap">'+h+'</th>';
   });
   html+='</tr></thead><tbody>';
-  docs.slice(0,50).forEach(function(d,i){
-    var tipoColor=d.tipo==='pagado'?'#a78bfa':d.tipo==='admin'?'#fbbf24':'#4ade80';
-    html+='<tr style="border-bottom:.5px solid rgba(255,255,255,.06);background:'+(i%2===0?'transparent':'rgba(255,255,255,.02)') +'">';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:rgba(255,255,255,.7)">'+( d.fecha||'-')+'</td>';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:rgba(255,255,255,.5)">'+( d.hora||'-')+'</td>';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:rgba(255,255,255,.85);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(d.empresa||'-')+'</td>';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:rgba(255,255,255,.5)">'+( d.ruc||'-')+'</td>';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:rgba(255,255,255,.65)">'+( d.provEmpresa||'-')+'</td>';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:#34d399">'+( d.paisCliente||'-')+'</td>';
-    html+='<td style="padding:6px 10px;font-size:9.5px;color:#38bdf8">'+( d.ciudadCliente||d.regionCliente||'-')+'</td>';
-    html+='<td style="padding:6px 10px"><span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:'+tipoColor+'22;color:'+tipoColor+'">'+d.tipo+'</span></td>';
+  docs.slice(0,100).forEach(function(d,i){
+    html+='<tr style="border-bottom:.5px solid rgba(255,255,255,.05);background:'+(i%2===0?'transparent':'rgba(255,255,255,.015)')+'">';
+    html+='<td style="padding:5px 8px;font-size:9.5px;color:rgba(255,255,255,.65)">'+( d.fecha||'-')+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9px;color:rgba(255,255,255,.4)">'+( d.hora||'-')+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9.5px;color:rgba(255,255,255,.85);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+(d.empresa||'')+'">'+(d.empresa||'-')+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9px;color:rgba(255,255,255,.45)">'+( d.ruc||'-')+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9.5px;color:rgba(255,255,255,.6)">'+( d.provEmpresa||'-')+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9.5px;color:#34d399">'+( d.paisCliente||'-')+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9.5px;color:#38bdf8">'+( d.ciudadCliente||d.regionCliente||'-')+'</td>';
+    html+='<td style="padding:5px 8px">'+planBadge(d.tipo,d.plan,d.modulo)+'</td>';
+    html+='<td style="padding:5px 8px;font-size:9px;color:rgba(255,255,255,.4);text-align:center">'+( d.consultaN||'-')+'</td>';
     html+='</tr>';
   });
   html+='</tbody></table></div></div>';

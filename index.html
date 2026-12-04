@@ -5431,13 +5431,10 @@ function notifyWhatsApp(order){
 }
 
 function saveOrder(order){
-  if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
-    var db=firebase.firestore();
-    db.collection('dinamit_orders').add(order).then(function(doc){
+  function _doSave1(){
+    firebase.firestore().collection('dinamit_orders').add(order).then(function(doc){
       order.id=doc.id;
-      /* Enviar email de confirmación via EmailJS */
-      /* ↓ REEMPLAZAR los IDs con los valores reales de tu cuenta emailjs.com */
-      if(typeof emailjs!=='undefined'){
+      if(typeof emailjs!=='undefined'&&order.email){
         emailjs.send(
           'service_c6ew6z4',
           'template_wvkmk7h',
@@ -5446,32 +5443,60 @@ function saveOrder(order){
             to_name:      order.empresa,
             empresa:      order.empresa,
             ruc:          order.ruc,
-            tipo_informe: 'Estados Financieros NIIF',
+            tipo_informe: 'Estados Financieros NIIF — Plan $1',
             metodo:       order.method,
             pedido_id:    order.id||'N/A',
             name:         order.empresa,
-            email:        order.email
+            email:        order.email,
+            link_informe: 'Pendiente de confirmación de pago',
+            s1:'', s2:'', s3:'', s4:'', s5:''
           }
         ).then(function(){
-          console.log('Email enviado OK a '+order.email);
+          console.log('[DINAMIT] Email $1 enviado a '+order.email);
         }).catch(function(err){
-          console.error('EmailJS error:',err);
+          console.error('[DINAMIT] EmailJS $1 error:',err);
         });
       }
+      // Registrar analytics como 'pagado' — el cliente pagó $1
+      try {
+        var _ah=new Date();
+        firebase.firestore().collection('dinamit_analytics').add({
+          ruc: order.ruc,
+          empresa: order.empresa||'',
+          fecha: _ah.toISOString().slice(0,10),
+          hora: _ah.toTimeString().slice(0,8),
+          diaSemana: ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][_ah.getDay()],
+          timestamp: _ah.getTime(),
+          tipo: 'pagado',
+          monto: 1,
+          modulo: 'informe',
+          pedidoId: order.id||''
+        }).catch(function(){});
+      } catch(e){}
       notifyWhatsApp(order);
       showPaySuccess(order);
     }).catch(function(e){
-      console.error('Firestore error:',e);
+      console.error('[DINAMIT] Firestore $1 error:',e);
       notifyWhatsApp(order);
-      showPaySuccess(order); /* still show success */
+      showPaySuccess(order);
     });
+  }
+  if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
+    _doSave1();
   } else {
-    /* offline fallback: save to localStorage */
-    var pending=JSON.parse(localStorage.getItem('dinamit_pending')||'[]');
-    order.id='local_'+Date.now();
-    pending.push(order);
-    localStorage.setItem('dinamit_pending',JSON.stringify(pending));
-    showPaySuccess(order);
+    initFirebase();
+    var _t1=0, _iv1=setInterval(function(){
+      _t1+=300;
+      if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
+        clearInterval(_iv1); _doSave1();
+      } else if(_t1>10000){
+        clearInterval(_iv1);
+        var pending=JSON.parse(localStorage.getItem('dinamit_pending')||'[]');
+        order.id='local_'+Date.now(); pending.push(order);
+        localStorage.setItem('dinamit_pending',JSON.stringify(pending));
+        showPaySuccess(order);
+      }
+    },300);
   }
 }
 
@@ -7502,9 +7527,24 @@ function saveProyOrder(order){
           console.log('[DINAMIT] Email $10 enviado a '+order.email);
         }).catch(function(err){
           console.error('[DINAMIT] EmailJS $10 error:',err);
-          // Intentar de todas formas — no bloquear el flujo
         });
       }
+      // Registrar analytics como 'pagado' directamente — el cliente pagó $10
+      try {
+        var _ahora=new Date();
+        firebase.firestore().collection('dinamit_analytics').add({
+          ruc: order.ruc,
+          empresa: order.empresa||'',
+          fecha: _ahora.toISOString().slice(0,10),
+          hora: _ahora.toTimeString().slice(0,8),
+          diaSemana: ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][_ahora.getDay()],
+          timestamp: _ahora.getTime(),
+          tipo: 'pagado',
+          monto: 10,
+          modulo: 'proyecciones',
+          pedidoId: order.id||''
+        }).catch(function(){});
+      } catch(e){}
       showProyPaySuccess(order);
     }).catch(function(){ showProyPaySuccess(order); });
   }

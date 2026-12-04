@@ -6303,24 +6303,40 @@ function loadAllAdmin(){
   var el=document.getElementById('admin-tab-content');
   if(el) el.innerHTML='<div style="color:rgba(255,255,255,.4);font-size:12px;text-align:center;padding:28px">Cargando datos...</div>';
   if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){
-    firebase.firestore().collection('dinamit_orders')
-      .orderBy('ts','desc').limit(200)
-      .get()
-      .then(function(snap){
-        _adminOrders=[];
-        snap.forEach(function(doc){
-          _adminOrders.push(Object.assign({id:doc.id},doc.data()));
-        });
-        /* render dashboard by default */
-        if(el) renderAdminDashboard(el, _adminOrders);
-      })
-      .catch(function(e){
-        if(el) el.innerHTML='<div style="color:#ff5555;font-size:11px;padding:12px">Error Firestore: '+e.message+'</div>';
+    // Verificar que el usuario esté autenticado antes de leer órdenes
+    var currentUser=firebase.auth().currentUser;
+    if(!currentUser){
+      // Esperar a que Firebase Auth confirme el estado de sesión
+      firebase.auth().onAuthStateChanged(function(user){
+        if(user){ _doLoadOrders(el); }
+        else {
+          _adminOrders=JSON.parse(localStorage.getItem('dinamit_pending')||'[]');
+          if(el) renderAdminDashboard(el, _adminOrders);
+        }
       });
+      return;
+    }
+    _doLoadOrders(el);
   } else {
     _adminOrders=JSON.parse(localStorage.getItem('dinamit_pending')||'[]');
     if(el) renderAdminDashboard(el, _adminOrders);
   }
+}
+
+function _doLoadOrders(el){
+  firebase.firestore().collection('dinamit_orders')
+    .orderBy('ts','desc').limit(200)
+    .get()
+    .then(function(snap){
+      _adminOrders=[];
+      snap.forEach(function(doc){
+        _adminOrders.push(Object.assign({id:doc.id},doc.data()));
+      });
+      if(el) renderAdminDashboard(el, _adminOrders);
+    })
+    .catch(function(e){
+      if(el) el.innerHTML='<div style="color:#ff5555;font-size:11px;padding:12px">Error Firestore: '+e.message+'</div>';
+    });
 }
 
 /* ── DASHBOARD TAB ── */
@@ -6502,20 +6518,47 @@ function renderAdminAnalytics(el){
   if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length){
     el.innerHTML='<div style="color:#f87171;font-size:12px;text-align:center;padding:20px">Firebase no disponible</div>'; return;
   }
-  // Últimos 500 registros ordenados por timestamp desc
-  firebase.firestore().collection('dinamit_analytics')
-    .orderBy('timestamp','desc').limit(500).get()
-    .then(function(snap){
+  var currentUser=firebase.auth().currentUser;
+  if(!currentUser){ el.innerHTML='<div style="color:#f87171;font-size:12px;padding:20px">Sesión no autenticada. Cierra y vuelve a abrir el panel.</div>'; return; }
+
+  // Leer analytics Y órdenes en paralelo para cruzar datos
+  var pAnalytics=firebase.firestore().collection('dinamit_analytics')
+    .orderBy('timestamp','desc').limit(500).get();
+  var pOrders=firebase.firestore().collection('dinamit_orders')
+    .orderBy('ts','desc').limit(200).get();
+
+  Promise.all([pAnalytics, pOrders])
+    .then(function(results){
       var docs=[];
-      snap.forEach(function(d){ docs.push(Object.assign({id:d.id},d.data())); });
-      _buildAnalyticsUI(el,docs);
+      results[0].forEach(function(d){ docs.push(Object.assign({id:d.id},d.data())); });
+      var orders=[];
+      results[1].forEach(function(d){ orders.push(Object.assign({id:d.id},d.data())); });
+
+      // Cruzar: marcar docs de analytics que tienen orden $10
+      var ordersByRuc={};
+      orders.forEach(function(o){
+        if(!ordersByRuc[o.ruc]) ordersByRuc[o.ruc]=[];
+        ordersByRuc[o.ruc].push(o);
+      });
+      docs.forEach(function(d){
+        if(d.tipo==='pagado'&&ordersByRuc[d.ruc]){
+          var match=ordersByRuc[d.ruc].find(function(o){
+            return o.modulo==='proyecciones'||(o.monto===10||o.monto==='10');
+          });
+          if(match) d.plan=10;
+        }
+      });
+
+      _buildAnalyticsUI(el, docs, orders);
     })
     .catch(function(e){
       el.innerHTML='<div style="color:#f87171;font-size:12px;padding:20px">Error: '+e.message+'</div>';
     });
 }
 
-function _buildAnalyticsUI(el, docs){
+function _buildAnalyticsUI(el, docs, orders){
+  orders=orders||[];
+  var pending=orders.filter(function(o){return o.status==='pendiente';});
   var total=docs.length;
   var gratis=docs.filter(function(d){return d.tipo==='gratis';}).length;
   // Plan $1 = tipo pagado sin módulo proyecciones (consultaN<=3 aprox) o campo plan1
@@ -6632,6 +6675,29 @@ function _buildAnalyticsUI(el, docs){
     +'.an-2col{grid-template-columns:1fr}'
     +'}'
     +'</style>';
+
+  // ── Órdenes pendientes de confirmar
+  if(pending.length){
+    html+='<div style="background:#1a1000;border:1px solid #f5a62355;border-radius:10px;padding:12px;margin-bottom:12px">';
+    html+='<div style="font-size:11px;font-weight:800;color:#F5A623;margin-bottom:8px">⏳ '+pending.length+' orden'+(pending.length>1?'es':'')+' pendiente'+(pending.length>1?'s':'')+' de confirmar</div>';
+    pending.forEach(function(o){
+      var esProy=o.modulo==='proyecciones'||(o.monto===10||o.monto==='10');
+      var planColor=esProy?'#a78bfa':'#4ade80';
+      var planLabel=esProy?'$10 Proyecciones':'$1 Informe';
+      html+='<div style="background:#0C1A2E;border-radius:8px;padding:10px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
+      html+='<div style="flex:1;min-width:0">';
+      html+='<div style="font-size:11px;font-weight:700;color:#fff">'+o.empresa+'<span style="margin-left:6px;font-size:9px;padding:2px 6px;border-radius:4px;background:'+planColor+'22;color:'+planColor+'">'+planLabel+'</span></div>';
+      html+='<div style="font-size:9px;color:rgba(255,255,255,.4)">RUC '+o.ruc+' · 📧 '+(o.email||'')+(o.tel?' · 📱 '+o.tel:'')+'</div>';
+      html+='<div style="font-size:9px;color:rgba(255,255,255,.3)">'+new Date(o.ts||0).toLocaleString('es-EC')+'</div>';
+      html+='</div>';
+      html+='<div style="display:flex;gap:5px;flex-shrink:0">';
+      html+='<button onclick="'+(esProy?'confirmProyOrderById':'confirmOrderById')+'(\''+o.id+'\')" style="background:#1D9E75;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:10px;font-weight:800;cursor:pointer">✅ Confirmar</button>';
+      html+='<a href="https://wa.me/593'+String(o.tel||'').replace(/^0/,'')+'" target="_blank" style="background:#25D366;color:#fff;border-radius:6px;padding:6px 8px;font-size:10px;font-weight:700;text-decoration:none">📱 WS</a>';
+      html+='<button onclick="rejectOrderById(\''+o.id+'\')" style="background:transparent;color:#ff5555;border:1px solid #3a1515;border-radius:6px;padding:6px 8px;font-size:10px;cursor:pointer">✗</button>';
+      html+='</div></div>';
+    });
+    html+='</div>';
+  }
 
   // ── Fila 1: KPIs generales
   html+='<div class="an-kpi-grid">';

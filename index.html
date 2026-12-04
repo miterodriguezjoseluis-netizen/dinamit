@@ -3963,6 +3963,7 @@ function openMo(type,rucN){
     if(esNuevo && usado>=_CONSULTAS_GRATIS){
       // Mostrar modal de selección de plan
       const nm=row[F.nm]||rucN;
+      _registrarAnalytica(rucN, row); // registrar aunque llegue al paywall
       _mostrarModalPlanSelector(rucN,nm);
       return;
     }

@@ -8330,12 +8330,12 @@ function downloadProyExcel(){
   function loadXLSX(cb){
     if(typeof XLSX!=='undefined'){cb();return;}
     var s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-    s.onload=cb; s.onerror=function(){alert('Error cargando SheetJS. Verifica conexión.');};
+    s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+    s.onload=function(){if(typeof XLSX!=='undefined'){cb(XLSX);}else{alert('Error cargando SheetJS. Verifica conexión.');};
     document.head.appendChild(s);
   }
 
-  loadXLSX(function(){
+  loadXLSX(function(XLSX){
     var wb=XLSX.utils.book_new();
 
     // ── PALETA (ARGB sin #) ──────────────────────────────────────
@@ -8354,7 +8354,7 @@ function downloadProyExcel(){
       if(fill) s.fill={patternType:'solid',fgColor:{argb:fill}};
       if(font) s.font=font;
       if(aln)  s.alignment=aln;
-      if(border){var b={style:'thin',color:{argb:'FFB0BEC5'}}; s.border={top:b,left:b,bottom:b,right:b};}
+      if(border){ s.border={top:{style:'thin',color:{argb:'FFB0BEC5'}},left:{style:'thin',color:{argb:'FFB0BEC5'}},bottom:{style:'thin',color:{argb:'FFB0BEC5'}},right:{style:'thin',color:{argb:'FFB0BEC5'}}}; }
       if(numFmt) s.numFmt=numFmt;
       return s;
     }

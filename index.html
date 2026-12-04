@@ -8328,13 +8328,15 @@ function downloadProyExcel(){
 
   // ── Cargar SheetJS ───────────────────────────────────────────────
   function loadXLSX(cb){
-    if(typeof XLSX!=='undefined'){cb();return;}
+    if(window._XLSXStyle){cb(window._XLSXStyle);return;}
+    var prev=window.XLSX;
     var s=document.createElement('script');
     s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
-    s.onload=function(){if(typeof XLSX!=='undefined'){cb(XLSX);}else{alert('Error cargando SheetJS. Verifica conexión.');};
+    s.onload=function(){window._XLSXStyle=window.XLSX;window.XLSX=prev;cb(window._XLSXStyle);};
+    s.onerror=function(){cb(window.XLSX);};
     document.head.appendChild(s);
   }
-
+  
   loadXLSX(function(XLSX){
     var wb=XLSX.utils.book_new();
 

@@ -3979,14 +3979,24 @@ function _mostrarModalPlanSelector(rucN,nm){
 function _elegirPlan1(rucN){
   var o=document.getElementById('plan-selector-overlay');
   if(o) o.remove();
-  // Abrir modal de pago $1 con el row actual
+  // rucN puede llegar como string desde el onclick HTML — convertir a número para bs()
+  var rnNum=+rucN;
   if(_moOpenRow) openInformeModal();
-  else { var row=bs(D[year],rucN); if(row){_moOpenRow=row; openInformeModal();} }
+  else {
+    var row=bs(D[year],isNaN(rnNum)?rucN:rnNum);
+    if(row){_moOpenRow=row; openInformeModal();}
+    else { alert('No se pudo cargar la empresa. Vuelve a buscarla.'); }
+  }
 }
 function _elegirPlan10(rucN){
   var o=document.getElementById('plan-selector-overlay');
   if(o) o.remove();
-  if(!_moOpenRow){ var row=bs(D[year],rucN); if(row) _moOpenRow=row; }
+  // rucN puede llegar como string desde el onclick HTML — convertir a número para bs()
+  var rnNum=+rucN;
+  if(!_moOpenRow){
+    var row=bs(D[year],isNaN(rnNum)?rucN:rnNum);
+    if(row) _moOpenRow=row;
+  }
   openProyModal();
 }
 

@@ -6535,17 +6535,40 @@ function renderAdminAnalytics(el){
       results[1].forEach(function(d){ orders.push(Object.assign({id:d.id},d.data())); });
 
       // Cruzar: marcar docs de analytics que tienen orden $10
+      // Normalizar RUC: quitar espacios y convertir a string
+      function normRuc(r){ return String(r||'').replace(/\s/g,'').trim(); }
       var ordersByRuc={};
       orders.forEach(function(o){
-        if(!ordersByRuc[o.ruc]) ordersByRuc[o.ruc]=[];
-        ordersByRuc[o.ruc].push(o);
+        var k=normRuc(o.ruc);
+        if(!ordersByRuc[k]) ordersByRuc[k]=[];
+        ordersByRuc[k].push(o);
       });
       docs.forEach(function(d){
-        if(d.tipo==='pagado'&&ordersByRuc[d.ruc]){
-          var match=ordersByRuc[d.ruc].find(function(o){
+        var k=normRuc(d.ruc);
+        if(d.tipo==='pagado'&&ordersByRuc[k]){
+          var match=ordersByRuc[k].find(function(o){
             return o.modulo==='proyecciones'||(o.monto===10||o.monto==='10');
           });
           if(match) d.plan=10;
+        }
+      });
+      // Agregar registros sintéticos para órdenes $10 que no tienen analytics "pagado"
+      var rucsEnAnalytics=new Set(docs.map(function(d){return normRuc(d.ruc);}));
+      orders.forEach(function(o){
+        var k=normRuc(o.ruc);
+        var esProy=o.modulo==='proyecciones'||(o.monto===10||o.monto==='10');
+        if(!esProy) return; // solo $10
+        // Ver si ya tiene un doc pagado en analytics
+        var tienePagado=docs.some(function(d){return normRuc(d.ruc)===k&&d.tipo==='pagado';});
+        if(!tienePagado){
+          // Agregar registro sintético para que aparezca en KPIs y tabla
+          docs.push({
+            id:'_synth_'+o.id, ruc:o.ruc, empresa:o.empresa,
+            tipo:'pagado', plan:10, modulo:'proyecciones',
+            timestamp:o.ts, paisCliente:o.pais||'Ecuador',
+            ciudadCliente:o.ciudad||'', provEmpresa:o.provEmpresa||'',
+            _sintetico:true
+          });
         }
       });
 

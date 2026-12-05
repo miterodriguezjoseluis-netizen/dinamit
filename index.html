@@ -1565,10 +1565,22 @@ async function preloadData(){
       if(esData24) yrs.push({y:'2024',d:esData24,c:'#7ab8d4'});
       if(esData25) yrs.push({y:'2025',d:esData25,c:'#4ade80'});
       var hdrs=yrs.map(function(x){return '<th style="text-align:right;padding:7px 10px;font-size:10px;font-weight:700;color:'+x.c+'">'+x.y+'</th>';}).join('');
-      function hRow(label,keys){
-        var bold=label.indexOf('Bruta')>=0||label.indexOf('EBIT')>=0||label.indexOf('Neta')>=0||label.indexOf('Total')>=0;
+      function hRow(label,keys,deriveFn){
+        var bold=label.indexOf('Bruta')>=0||label.indexOf('EBIT')>=0||label.indexOf('Neta')>=0||label.indexOf('Total')>=0||label.indexOf('No Corriente')>=0;
         var cells=yrs.map(function(x){
-          var v=0; keys.forEach(function(k){if(k in (x.d||{})) v+=(x.d[k]||0);});
+          var d=x.d||{};
+          var v=0;
+          if(deriveFn){v=deriveFn(d);}
+          else{keys.forEach(function(k){if(k in d) v+=(d[k]||0);});}
+          // Pasivo No Corriente: si viene 0 de Supercias, derivar c2-c201
+          if(!deriveFn&&keys[0]==='c202'&&v===0&&(d.c2||0)>0){v=(d.c2||0)-(d.c201||0);}
+          // Activo No Corriente: derivar c1-c101 si c102=0
+          if(!deriveFn&&keys[0]==='c102'&&v===0&&(d.c1||0)>0){v=(d.c1||0)-(d.c101||0);}
+          // Costo Ventas: mostrar en positivo con paréntesis contables
+          var neg=keys[0]==='c501'&&v<0;
+          var disp=Math.abs(v);
+          var fmt=disp!==0?'$'+fmtH(neg?-disp:disp):'-';
+          if(neg) fmt='($'+fmtH(disp)+')';
           return '<td style="text-align:right;padding:7px 10px;font-size:10.5px;font-weight:'+(bold?700:400)+';color:rgba(255,255,255,'+(bold?.9:.7)+')">'+(v!==0?'$'+fmtH(v):'-')+'</td>';
         }).join('');
         return '<tr style="border-bottom:.5px solid rgba(255,255,255,.07)"><td style="padding:7px 10px;font-size:10.5px;font-weight:'+(bold?700:400)+';color:rgba(255,255,255,.8)">'+label+'</td>'+cells+'</tr>';
@@ -1589,8 +1601,14 @@ async function preloadData(){
         +hRow('Utilidad Bruta',['gb'])
         +hRow('(-) Gastos Op.',['c502'])
         +'</tbody></table></div>';
-      // Calculamos EBIT manualmente
-      function calcEBIT(d){return d?((d.gb||0)-(d.c502||0)):0;}
+      // Calculamos EBIT manualmente (c502 viene negativo de Supercias → sumar)
+      function calcEBIT(d){
+        if(!d) return 0;
+        var gb=d.gb||0, c502=d.c502||0;
+        // Si c502 negativo (como llega de Supercias), EBIT = gb + c502 (ya negativo resta)
+        // Si c502 positivo (ya en absoluto), EBIT = gb - c502
+        return c502<0?(gb+c502):(gb-c502);
+      }
       var ebitRows=yrs.map(function(x){return '<td style="text-align:right;padding:7px 10px;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.9)">$'+fmtH(calcEBIT(x.d))+'</td>';}).join('');
       var ebitRow='<tr style="border-bottom:.5px solid rgba(255,255,255,.07)"><td style="padding:7px 10px;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.9)">★ EBIT</td>'+ebitRows+'</tr>';
       var utilRows=yrs.map(function(x){return '<td style="text-align:right;padding:7px 10px;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.9)">$'+fmtH((x.d||{}).c607||0)+'</td>';}).join('');
@@ -8443,6 +8461,15 @@ function downloadProyExcel(){
         +cv('E',4,si('2027 Proy NIIF 18'),2,'','s')
         +cv('F',4,si('VAR. 26-27'),3,'','s')
         +'</row>';
+      // Normalizar valores: costos y gastos siempre positivos para fórmulas =B5-B6
+      var abs=Math.abs;
+      var c24=abs(v24.costo),c25=abs(v25.costo),c26=abs(v26.costo),c27=abs(v27.costo);
+      var g24=abs(v24.gop), g25=abs(v25.gop), g26=abs(v26.gop), g27=abs(v27.gop);
+      var ir24=v24.ir,ir25=v25.ir,ir26=v26.ir,ir27=v27.ir;
+      // GB y EBIT derivados de valores normalizados
+      var gb24=v24.gb||v24.ing-c24, gb25=v25.gb||v25.ing-c25, gb26=v26.gb||v26.ing-c26, gb27=v27.gb||v27.ing-c27;
+      var eb24=v24.ebit||gb24-g24, eb25=v25.ebit||gb25-g25, eb26=v26.ebit||gb26-g26, eb27=v27.ebit||gb27-g27;
+      var un24=v24.un||(eb24+ir24), un25=v25.un||(eb25+ir25), un26=v26.un||(eb26+ir26), un27=v27.un||(eb27+ir27);
       // F5: Ingresos (valores base, sin fórmula)
       r+='<row r="5" ht="18" customHeight="1">'
         +cv('A',5,si('Ingresos actividades ordinarias (c401)'),5,'','s')
@@ -8450,47 +8477,49 @@ function downloadProyExcel(){
         +cv('D',5,v26.ing,6,null,'n')+cv('E',5,v27.ing,6,null,'n')
         +'<c r="F5" s="15"/>'
         +'</row>';
-      // F6: Costo ventas
+      // F6: Costo ventas (siempre positivo — fórmula resta)
       r+='<row r="6" ht="18" customHeight="1">'
         +cv('A',6,si('(-) Costo de ventas y produccion (c501)'),5,'','s')
-        +cv('B',6,v24.costo,6,null,'n')+cv('C',6,v25.costo,6,null,'n')
-        +cv('D',6,v26.costo,6,null,'n')+cv('E',6,v27.costo,6,null,'n')
+        +cv('B',6,c24,6,null,'n')+cv('C',6,c25,6,null,'n')
+        +cv('D',6,c26,6,null,'n')+cv('E',6,c27,6,null,'n')
         +'<c r="F6" s="15"/>'
         +'</row>';
-      // F7: GANANCIA BRUTA — fórmula =B5-B6
+      // F7: GANANCIA BRUTA — fórmula =B5-B6 (costos positivos → resta correcta)
       r+='<row r="7" ht="20" customHeight="1">'
         +cv('A',7,si('GANANCIA BRUTA (c401-c501)'),19,'','s')
-        +cv('B',7,v24.gb,8,'B5-B6')+cv('C',7,v25.gb,8,'C5-C6')
-        +cv('D',7,v26.gb,8,'D5-D6')+cv('E',7,v27.gb,8,'E5-E6')
-        +cv('F',7,(v27.gb-v26.gb)/(Math.abs(v26.gb)||1),15,'IF(D7<>0,(E7-D7)/ABS(D7),0)')
+        +cv('B',7,gb24,8,'B5-B6')+cv('C',7,gb25,8,'C5-C6')
+        +cv('D',7,gb26,8,'D5-D6')+cv('E',7,gb27,8,'E5-E6')
+        +cv('F',7,(gb27-gb26)/(abs(gb26)||1),15,'IF(D7<>0,(E7-D7)/ABS(D7),0)')
         +'</row>';
-      // F8: Gastos operativos
+      // F8: Gastos operativos (siempre positivos)
       r+='<row r="8" ht="18" customHeight="1">'
         +cv('A',8,si('(-) Gastos de administracion y ventas (c502)'),5,'','s')
-        +cv('B',8,v24.gop,6,null,'n')+cv('C',8,v25.gop,6,null,'n')
-        +cv('D',8,v26.gop,6,null,'n')+cv('E',8,v27.gop,6,null,'n')
+        +cv('B',8,g24,6,null,'n')+cv('C',8,g25,6,null,'n')
+        +cv('D',8,g26,6,null,'n')+cv('E',8,g27,6,null,'n')
         +'<c r="F8" s="15"/>'
         +'</row>';
-      // F9: EBIT — fórmula =B7+B8 (gastos son negativos en los datos)
+      // F9: EBIT — fórmula =B7-B8 (gastos positivos → resta correcta)
       r+='<row r="9" ht="20" customHeight="1">'
         +cv('A',9,si('★ RESULTADO OPERACIONAL — EBIT (c600)'),20,'','s')
-        +cv('B',9,v24.ebit,9,'B7+B8')+cv('C',9,v25.ebit,9,'C7+C8')
-        +cv('D',9,v26.ebit,9,'D7+D8')+cv('E',9,v27.ebit,9,'E7+E8')
-        +cv('F',9,(v27.ebit-v26.ebit)/(Math.abs(v26.ebit)||1),15,'IF(D9<>0,(E9-D9)/ABS(D9),0)')
+        +cv('B',9,eb24,9,'B7-B8')+cv('C',9,eb25,9,'C7-C8')
+        +cv('D',9,eb26,9,'D7-D8')+cv('E',9,eb27,9,'E7-E8')
+        +cv('F',9,(eb27-eb26)/(abs(eb26)||1),15,'IF(D9<>0,(E9-D9)/ABS(D9),0)')
         +'</row>';
-      // F10: IR
+      // IR = diferencia entre UN y EBIT (puede ser negativo); se suma al EBIT para obtener UN
+      var r10b=un24-eb24, r10c=un25-eb25, r10d=un26-eb26, r10e=un27-eb27;
+      // F10: IR/gastos financieros (puede ser negativo — se suma al EBIT)
       r+='<row r="10" ht="18" customHeight="1">'
         +cv('A',10,si('(-) Gastos financieros e IR netos'),5,'','s')
-        +cv('B',10,v24.ir,6,null,'n')+cv('C',10,v25.ir,6,null,'n')
-        +cv('D',10,v26.ir,6,null,'n')+cv('E',10,v27.ir,6,null,'n')
+        +cv('B',10,r10b,6,null,'n')+cv('C',10,r10c,6,null,'n')
+        +cv('D',10,r10d,6,null,'n')+cv('E',10,r10e,6,null,'n')
         +'<c r="F10" s="15"/>'
         +'</row>';
-      // F11: UTILIDAD NETA — fórmula =B9+B10
+      // F11: UTILIDAD NETA — fórmula =B9+B10 (ir puede ser negativo)
       r+='<row r="11" ht="22" customHeight="1">'
         +cv('A',11,si('★ UTILIDAD NETA DEL EJERCICIO (c607)'),21,'','s')
-        +cv('B',11,v24.un,10,'B9+B10')+cv('C',11,v25.un,10,'C9+C10')
-        +cv('D',11,v26.un,10,'D9+D10')+cv('E',11,v27.un,10,'E9+E10')
-        +cv('F',11,(v27.un-v26.un)/(Math.abs(v26.un)||1),15,'IF(D11<>0,(E11-D11)/ABS(D11),0)')
+        +cv('B',11,un24,10,'B9+B10')+cv('C',11,un25,10,'C9+C10')
+        +cv('D',11,un26,10,'D9+D10')+cv('E',11,un27,10,'E9+E10')
+        +cv('F',11,(un27-un26)/(abs(un26)||1),15,'IF(D11<>0,(E11-D11)/ABS(D11),0)')
         +'</row>';
       // F12: vacío
       r+='<row r="12" ht="8"/>';
@@ -8499,31 +8528,31 @@ function downloadProyExcel(){
         +cv('A',13,si('— MARGENES —'),18,'','s')
         +'<c r="B13" s="18"/><c r="C13" s="18"/><c r="D13" s="18"/><c r="E13" s="18"/><c r="F13" s="18"/>'
         +'</row>';
-      // F14: Margen Bruto = B7/B5
+      // F14: Margen Bruto = B7/B5 (ambos positivos → ratio correcto)
       r+='<row r="14" ht="18" customHeight="1">'
         +cv('A',14,si('Margen Bruto'),17,'','s')
-        +cv('B',14,v24.ing?v24.gb/v24.ing:0,12,'IF(B5<>0,B7/B5,0)')
-        +cv('C',14,v25.ing?v25.gb/v25.ing:0,12,'IF(C5<>0,C7/C5,0)')
-        +cv('D',14,v26.ing?v26.gb/v26.ing:0,12,'IF(D5<>0,D7/D5,0)')
-        +cv('E',14,v27.ing?v27.gb/v27.ing:0,12,'IF(E5<>0,E7/E5,0)')
+        +cv('B',14,v24.ing?gb24/v24.ing:0,12,'IF(B5<>0,B7/B5,0)')
+        +cv('C',14,v25.ing?gb25/v25.ing:0,12,'IF(C5<>0,C7/C5,0)')
+        +cv('D',14,v26.ing?gb26/v26.ing:0,12,'IF(D5<>0,D7/D5,0)')
+        +cv('E',14,v27.ing?gb27/v27.ing:0,12,'IF(E5<>0,E7/E5,0)')
         +'<c r="F14" s="15"/>'
         +'</row>';
       // F15: Margen EBIT
       r+='<row r="15" ht="18" customHeight="1">'
         +cv('A',15,si('Margen EBIT'),17,'','s')
-        +cv('B',15,v24.ing?v24.ebit/v24.ing:0,12,'IF(B5<>0,B9/B5,0)')
-        +cv('C',15,v25.ing?v25.ebit/v25.ing:0,12,'IF(C5<>0,C9/C5,0)')
-        +cv('D',15,v26.ing?v26.ebit/v26.ing:0,12,'IF(D5<>0,D9/D5,0)')
-        +cv('E',15,v27.ing?v27.ebit/v27.ing:0,12,'IF(E5<>0,E9/E5,0)')
+        +cv('B',15,v24.ing?eb24/v24.ing:0,12,'IF(B5<>0,B9/B5,0)')
+        +cv('C',15,v25.ing?eb25/v25.ing:0,12,'IF(C5<>0,C9/C5,0)')
+        +cv('D',15,v26.ing?eb26/v26.ing:0,12,'IF(D5<>0,D9/D5,0)')
+        +cv('E',15,v27.ing?eb27/v27.ing:0,12,'IF(E5<>0,E9/E5,0)')
         +'<c r="F15" s="15"/>'
         +'</row>';
       // F16: Margen Neto
       r+='<row r="16" ht="18" customHeight="1">'
         +cv('A',16,si('Margen Neto'),17,'','s')
-        +cv('B',16,v24.ing?v24.un/v24.ing:0,12,'IF(B5<>0,B11/B5,0)')
-        +cv('C',16,v25.ing?v25.un/v25.ing:0,12,'IF(C5<>0,C11/C5,0)')
-        +cv('D',16,v26.ing?v26.un/v26.ing:0,12,'IF(D5<>0,D11/D5,0)')
-        +cv('E',16,v27.ing?v27.un/v27.ing:0,12,'IF(E5<>0,E11/E5,0)')
+        +cv('B',16,v24.ing?un24/v24.ing:0,12,'IF(B5<>0,B11/B5,0)')
+        +cv('C',16,v25.ing?un25/v25.ing:0,12,'IF(C5<>0,C11/C5,0)')
+        +cv('D',16,v26.ing?un26/v26.ing:0,12,'IF(D5<>0,D11/D5,0)')
+        +cv('E',16,v27.ing?un27/v27.ing:0,12,'IF(E5<>0,E11/E5,0)')
         +'<c r="F16" s="15"/>'
         +'</row>';
       // F17: vacío
@@ -8544,17 +8573,17 @@ function downloadProyExcel(){
           +'</row>';
         return r2;
       }
-      var vc19=v25.ing&&v24.ing?(v25.ing-v24.ing)/Math.abs(v24.ing):0;
-      var vd19=v26.ing&&v25.ing?(v26.ing-v25.ing)/Math.abs(v25.ing):0;
-      var ve19=v27.ing&&v26.ing?(v27.ing-v26.ing)/Math.abs(v26.ing):0;
+      var vc19=v25.ing&&v24.ing?(v25.ing-v24.ing)/abs(v24.ing):0;
+      var vd19=v26.ing&&v25.ing?(v26.ing-v25.ing)/abs(v25.ing):0;
+      var ve19=v27.ing&&v26.ing?(v27.ing-v26.ing)/abs(v26.ing):0;
       r+=varRow2(19,'Var% Ingresos','B5','C5','D5','E5',0,vc19,vd19,ve19);
-      var vc20=v25.ebit&&v24.ebit?(v25.ebit-v24.ebit)/Math.abs(v24.ebit):0;
-      var vd20=v26.ebit&&v25.ebit?(v26.ebit-v25.ebit)/Math.abs(v25.ebit):0;
-      var ve20=v27.ebit&&v26.ebit?(v27.ebit-v26.ebit)/Math.abs(v26.ebit):0;
+      var vc20=eb25&&eb24?(eb25-eb24)/abs(eb24):0;
+      var vd20=eb26&&eb25?(eb26-eb25)/abs(eb25):0;
+      var ve20=eb27&&eb26?(eb27-eb26)/abs(eb26):0;
       r+=varRow2(20,'Var% EBIT','B9','C9','D9','E9',0,vc20,vd20,ve20);
-      var vc21=v25.un&&v24.un?(v25.un-v24.un)/Math.abs(v24.un):0;
-      var vd21=v26.un&&v25.un?(v26.un-v25.un)/Math.abs(v25.un):0;
-      var ve21=v27.un&&v26.un?(v27.un-v26.un)/Math.abs(v26.un):0;
+      var vc21=un25&&un24?(un25-un24)/abs(un24):0;
+      var vd21=un26&&un25?(un26-un25)/abs(un25):0;
+      var ve21=un27&&un26?(un27-un26)/abs(un26):0;
       r+=varRow2(21,'Var% Utilidad Neta','B11','C11','D11','E11',0,vc21,vd21,ve21);
       // F22: pie
       r+='<row r="22" ht="14" customHeight="1">'

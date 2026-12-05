@@ -1701,12 +1701,25 @@ async function preloadData(){
                cxp:'c20103',obliFinCP:'c20104'};
       function hv(o,k){var rk=hmap[k]||k;return Number(o[rk])||0;}
       function cv(src,k){
-        if(src==='h24') return hv(h24,k);
-        if(src==='h25') return hv(h25,k);
+        if(src==='h24'||src==='h25'){
+          var o=src==='h24'?h24:h25;
+          var v=hv(o,k);
+          // Fallback: Pasivo No Corriente = c2 - c201 si c202=0
+          if(k==='pasivoNoCorriente'&&v===0&&hv(o,'pasivo')>0) v=hv(o,'pasivo')-hv(o,'pasivoCorriente');
+          // Fallback: Activo No Corriente = c1 - c101 si c102=0
+          if(k==='activoNoCorriente'&&v===0&&hv(o,'activo')>0) v=hv(o,'activo')-hv(o,'activoCorriente');
+          return v;
+        }
         if(src==='p26'){
           /* Para proyecciones, mapear claves del objeto proyNIC1_2026 */
           var pk=hmap[k]||k;
-          return Number(p26[pk]||p26[k])||0;
+          var vp=Number(p26[pk]||p26[k])||0;
+          // Fallbacks balance p26
+          if(k==='pasivoNoCorriente'&&vp===0&&Number(p26.pasivo||p26.c2)>0)
+            vp=Number(p26.pasivo||p26.c2)-Number(p26.pasivoCorriente||p26.c201||0);
+          if(k==='activoNoCorriente'&&vp===0&&Number(p26.activo||p26.c1)>0)
+            vp=Number(p26.activo||p26.c1)-Number(p26.activoCorriente||p26.c101||0);
+          return vp;
         }
         if(src==='p27'){
           /* Para 2027 NIIF 18, buscar en actividades_operacion primero */
@@ -1716,9 +1729,13 @@ async function preloadData(){
           if(k==='gastosOp') return (Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0);
           if(k==='ebit') return Number(op27.ebit||mpm27.ebit)||0;
           if(k==='utilidadNeta') return Number(p27.utilidadNeta)||0;
-          if(k==='activo') return Number(p27.activoTotal)||0;
-          if(k==='pasivo') return Number(p27.pasivoTotal)||0;
-          if(k==='patrimonio') return Number(p27.patrimonioTotal)||0;
+          if(k==='activo') return Number(p27.activoTotal||p27.activo)||0;
+          if(k==='pasivo') return Number(p27.pasivoTotal||p27.pasivo)||0;
+          if(k==='patrimonio') return Number(p27.patrimonioTotal||p27.patrimonio)||(Number(p27.activoTotal||0)-Number(p27.pasivoTotal||0))||0;
+          if(k==='activoCorriente') return Number(p27.activoCorriente)||0;
+          if(k==='pasivoCorriente') return Number(p27.pasivoCorriente)||0;
+          if(k==='pasivoNoCorriente'){var pT=Number(p27.pasivoTotal||p27.pasivo||0),pC=Number(p27.pasivoCorriente||0);return pT>0?pT-pC:0;}
+          if(k==='activoNoCorriente'){var aT=Number(p27.activoTotal||p27.activo||0),aC=Number(p27.activoCorriente||0);return aT>0?aT-aC:0;}
           return 0;
         }
         return 0;
@@ -1816,7 +1833,7 @@ async function preloadData(){
           [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
           [lbl('  ✦ TOTAL PASIVO + PATRIMONIO',GOLD,true),num(cv('h24','pasivo')+cv('h24','patrimonio'),'FF1D9E75',true,WHITE),num(cv('h25','pasivo')+cv('h25','patrimonio'),'FF1D9E75',true,WHITE),num(cv('p26','pasivo')+cv('p26','patrimonio'),'FF1D9E75',true,WHITE),num(cv('p27','pasivo')+cv('p27','patrimonio'),'FF1D9E75',true,WHITE)],
           [{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'},{v:'',t:'s'}],
-          [lbl('  ⚖ Cuadre (Activo = Pasivo + Patrimonio)','FFfef9c3',true),{v:chk('h24'),t:'s',s:{alignment:{horizontal:'center'}}},{v:chk('h25'),t:'s',s:{alignment:{horizontal:'center'}}},{v:'-',t:'s',s:{alignment:{horizontal:'center'}}},{v:'-',t:'s',s:{alignment:{horizontal:'center'}}}],
+          [lbl('  ⚖ Cuadre (Activo = Pasivo + Patrimonio)','FFfef9c3',true),{v:chk('h24'),t:'s',s:{alignment:{horizontal:'center'}}},{v:chk('h25'),t:'s',s:{alignment:{horizontal:'center'}}},{v:chk('p26'),t:'s',s:{alignment:{horizontal:'center'}}},{v:chk('p27'),t:'s',s:{alignment:{horizontal:'center'}}}],
         ];
         var wsESF=XL.utils.aoa_to_sheet(esf);
         wsESF['!cols']=[{wch:40},{wch:16},{wch:16},{wch:18},{wch:18}];
@@ -1887,10 +1904,9 @@ async function preloadData(){
                cxp:'c20103',obliFinCP:'c20104'};
       function hv(o,k){var rk=hmap[k]||k;return Number(o[rk])||0;}
       function cv(src,k){
-        if(src==='h24') return hv(h24,k);
-        if(src==='h25') return hv(h25,k);
-        if(src==='p26'){var pk=hmap[k]||k;return Number(p26[pk]||p26[k])||0;}
-        if(src==='p27') return k==='ingresos'?Number(op27.ingresos)||0:k==='costo'?Number(op27.costoVentas)||0:k==='gb'?Number(op27.utilidadBruta)||0:k==='gastosOp'?(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0):k==='ebit'?Number(op27.ebit||mpm27.ebit)||0:k==='utilidadNeta'?Number(p27.utilidadNeta)||0:k==='activo'?Number(p27.activoTotal)||0:k==='pasivo'?Number(p27.pasivoTotal)||0:k==='patrimonio'?Number(p27.patrimonioTotal)||0:0;
+        if(src==='h24'||src==='h25'){var o2=src==='h24'?h24:h25;var v2=hv(o2,k);if(k==='pasivoNoCorriente'&&v2===0&&hv(o2,'pasivo')>0)v2=hv(o2,'pasivo')-hv(o2,'pasivoCorriente');if(k==='activoNoCorriente'&&v2===0&&hv(o2,'activo')>0)v2=hv(o2,'activo')-hv(o2,'activoCorriente');return v2;}
+        if(src==='p26'){var pk=hmap[k]||k;var vp2=Number(p26[pk]||p26[k])||0;if(k==='pasivoNoCorriente'&&vp2===0&&Number(p26.pasivo||p26.c2)>0)vp2=Number(p26.pasivo||p26.c2)-Number(p26.pasivoCorriente||p26.c201||0);if(k==='activoNoCorriente'&&vp2===0&&Number(p26.activo||p26.c1)>0)vp2=Number(p26.activo||p26.c1)-Number(p26.activoCorriente||p26.c101||0);return vp2;}
+        if(src==='p27'){if(k==='ingresos')return Number(op27.ingresos)||0;if(k==='costo')return Number(op27.costoVentas)||0;if(k==='gb')return Number(op27.utilidadBruta)||0;if(k==='gastosOp')return(Number(op27.gastosVentas)||0)+(Number(op27.gastosAdmin)||0);if(k==='ebit')return Number(op27.ebit||mpm27.ebit)||0;if(k==='utilidadNeta')return Number(p27.utilidadNeta)||0;if(k==='activo')return Number(p27.activoTotal||p27.activo)||0;if(k==='pasivo')return Number(p27.pasivoTotal||p27.pasivo)||0;if(k==='patrimonio')return Number(p27.patrimonioTotal||p27.patrimonio)||(Number(p27.activoTotal||0)-Number(p27.pasivoTotal||0))||0;if(k==='activoCorriente')return Number(p27.activoCorriente)||0;if(k==='pasivoCorriente')return Number(p27.pasivoCorriente)||0;if(k==='pasivoNoCorriente'){var pT2=Number(p27.pasivoTotal||p27.pasivo||0),pC2=Number(p27.pasivoCorriente||0);return pT2>0?pT2-pC2:0;}if(k==='activoNoCorriente'){var aT2=Number(p27.activoTotal||p27.activo||0),aC2=Number(p27.activoCorriente||0);return aT2>0?aT2-aC2:0;}return 0;}
         return 0;
       }
       function $f(v){var n=Number(v)||0;var s=n<0;var a=Math.abs(n);var r=a>=1000000?(a/1000000).toFixed(2)+'M':a>=1000?(a/1000).toFixed(1)+'K':'$'+a.toFixed(0);return (s?'(':'')+'$'+r+(s?')':'');}

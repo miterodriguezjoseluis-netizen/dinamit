@@ -8252,6 +8252,9 @@ function downloadProyExcel(){
       actC: N(h.activoCorriente||h['c101']||h.actC),
       pasC: N(h.pasivoCorriente||h['c201']||h.pasC)
     };
+    // costo y gop de Supercias vienen negativos; normalizar con abs para derivaciones
+    if(m.costo<0) m.costo=Math.abs(m.costo);
+    if(m.gop<0)   m.gop  =Math.abs(m.gop);
     m.gb  = m.gb  ||(m.ing-m.costo);
     m.pat = m.pat ||(m.act-m.pas);
     m.ebitda=N(h.ebitda)||(m.ebit+m.dep);
@@ -8466,8 +8469,9 @@ function downloadProyExcel(){
       var c24=abs(v24.costo),c25=abs(v25.costo),c26=abs(v26.costo),c27=abs(v27.costo);
       var g24=abs(v24.gop), g25=abs(v25.gop), g26=abs(v26.gop), g27=abs(v27.gop);
       var ir24=v24.ir,ir25=v25.ir,ir26=v26.ir,ir27=v27.ir;
-      // GB y EBIT derivados de valores normalizados
-      var gb24=v24.gb||v24.ing-c24, gb25=v25.gb||v25.ing-c25, gb26=v26.gb||v26.ing-c26, gb27=v27.gb||v27.ing-c27;
+      // GB siempre derivada de ing - costo normalizado (abs ya aplicado en c24..c27)
+      // NO usar v.gb del objeto porque mapYr calcula gb=ing-costo sin abs, contaminado si Supercias envia negativos
+      var gb24=v24.ing-c24, gb25=v25.ing-c25, gb26=v26.ing-c26, gb27=v27.ing-c27;
       var eb24=v24.ebit||gb24-g24, eb25=v25.ebit||gb25-g25, eb26=v26.ebit||gb26-g26, eb27=v27.ebit||gb27-g27;
       var un24=v24.un||(eb24+ir24), un25=v25.un||(eb25+ir25), un26=v26.un||(eb26+ir26), un27=v27.un||(eb27+ir27);
       // F5: Ingresos (valores base, sin fórmula)
